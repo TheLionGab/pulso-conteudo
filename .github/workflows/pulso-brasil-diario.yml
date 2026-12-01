@@ -9,7 +9,7 @@ name: Pulso Brasil diário
 # Gatilhos (sem pull_request: segredo de produção e crédito de voz não rodam por push de branch):
 #   workflow_dispatch  dia (AAAA-MM-DD, padrão hoje em Cuiabá), publicar (padrão false), exemplo
 #                      (padrão false; usa videos/pulso-brasil/exemplos/2026-11-24-dolar-soja, nunca publica).
-#   schedule           todo dia às 05:30 em Cuiabá (antes do push News 06:00). O agendado só publica
+#   schedule           todo dia às 05:45 em Cuiabá, cron 45 9 (antes do push News 06:00). O agendado só publica
 #                      com a variável do repositório PULSO_PUBLICAR_AGENDADO=true; sem ela gera, confere e
 #                      guarda o artifact.
 #
@@ -320,7 +320,7 @@ jobs:
           Dia: $DIA
           Pasta: $PASTA
           Molde: $RAIZ"
-          # Mesmas ferramentas do agendado.sh: leitura no molde e na pasta do dia, escrita só na pasta do dia,
+          # Ferramentas restritas: leitura no molde e na pasta do dia, escrita só na pasta do dia,
           # e o episodio.py. Sem rede, sem banco, sem outro Bash.
           # A saída do modelo vai só para arquivo: o log do passo é público e ela pode citar dado da consulta.
           # Mostra apenas o fim, sem chaves (e se o Claude falhar, o passo falha depois de mostrar esse fim).

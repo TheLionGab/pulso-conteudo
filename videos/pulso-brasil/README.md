@@ -41,7 +41,7 @@ Diário na nuvem: `.github/workflows/pulso-brasil-diario.yml` roda o mesmo
 `pulso-brasil.sh` no GitHub Actions (dados por `diario/coletar_dados.py`, o
 Claude só escreve `episodio.json` e `dossie.json`, acervo do bucket privado
 `pulso-acervo` por `assets/baixar_acervo.py`, modelo sherpa-onnx do release do
-k2-fsa). Agenda: **05:30 Cuiabá** (publicar automático com `PULSO_PUBLICAR_AGENDADO=true`).
+k2-fsa). Agenda: **05:45 Cuiabá** (cron `45 9 * * *`) (publicar automático com `PULSO_PUBLICAR_AGENDADO=true`).
 Push no app: **06:00 Cuiabá** (`push-pulso-news-diario`, Pulso-Do-Campo). Reserva no Mac:
 `~/bin/lion-pulso-manha-diario` + `com.lion.pulso-manha-diario.plist` (05:30 e 06:00).
 O diário local do Mac (`agendado.sh`, 13:30) foi excluído em 01/12/2026; o diário roda só no workflow.

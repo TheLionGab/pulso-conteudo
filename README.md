@@ -6,7 +6,7 @@ como "Pulso News"), e do resumo semanal. Mapa, design e limites para agentes: `A
 | Pasta | O que é |
 |---|---|
 | `videos/pulso-brasil/` | molde do vídeo diário (Remotion), pauta, gates e testes; visual em `DESIGN.md` |
-| `.github/workflows/pulso-brasil-diario.yml` | gera, confere e publica o episódio do dia, 05:30 Cuiabá |
+| `.github/workflows/pulso-brasil-diario.yml` | gera, confere e publica o episódio do dia, 05:45 Cuiabá (cron `45 9 * * *`) |
 | `tools/pulso-semanal/` | resumo de domingo |
 | `tools/pulso_news_app.py` | pacote aprovado → catálogo do app (abaixo) |
 
