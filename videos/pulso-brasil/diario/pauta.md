@@ -123,6 +123,7 @@ Entradas (no fim deste texto): Dia, Pasta e Molde.
    promessa de resultado em roteiro, cenas, legendas, selo ou `cta_final`.
    Os exemplos em `Molde/exemplos/` já seguem esta regra de selo e fecho; copie a forma, não o conteúdo.
 
-5. Confira antes de sair: `python3 Molde/episodio.py <Pasta>/episodio.json` aprovado e
+5. Confira antes de sair: `python3 Molde/episodio.py <Pasta>/episodio.json` aprovado (ele também refaz
+   cada derivado do `dossie.json` arredondando em 2 casas, como o G1; arredonde, nunca trunque) e
    `python3 -I Molde/gates/g_conteudo_pro.py <Pasta>` aprovado.
    Não rode `--travar`; o agendador trava depois de você.

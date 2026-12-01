@@ -150,9 +150,46 @@ def validar_barras(cenas):
             raise ValueError(f"cenas: {cena['id']}: cada barra precisa de número para o tamanho sair dele")
 
 
+def conferir_derivados(dossie):
+    """Refaz os derivados do dossiê com a mesma conta do G1 (gates/g1_dossie.py) e devolve as divergências.
+
+    Em 30/11/2026 o G1 reprovou o episódio porque o dossiê trazia 8,04 e a conta dava 8,05 (o autor
+    truncou em vez de arredondar). Conferir aqui, antes de sair, deixa o autor corrigir o número.
+    """
+    ids = {l["id"]: l["numero"] for l in dossie.get("linhas", []) if "id" in l and "numero" in l}
+    erros = []
+    for dv in dossie.get("derivados", []):
+        try:
+            a, b = (ids[i] for i in dv["de"])
+            f = dv["formula"].replace(" ", "")
+            if re.fullmatch(r"[^/]+/[^/]+-1", f):
+                calc = round((a / b - 1) * 100, 2)
+            elif re.fullmatch(r"[^/\-]+-[^/\-]+", f):
+                calc = round(a - b, 2)
+            elif re.fullmatch(r"[^/\-]+/[^/\-]+", f):
+                calc = round(a / b, 2)
+                ids[dv["id"]] = calc
+            else:
+                erros.append(f"derivado {dv.get('id', '?')}: fórmula não suportada: {dv['formula']}")
+                continue
+        except (KeyError, TypeError, ValueError, ZeroDivisionError) as e:
+            erros.append(f"derivado {dv.get('id', '?')}: {e!r}")
+            continue
+        if calc != dv.get("valor"):
+            erros.append(f"derivado {dv['id']}: valor {dv.get('valor')}, a conta arredondada em 2 casas dá {calc};"
+                         f" use {calc} no dossiê e o mesmo número no roteiro, nas cenas e em numeros_chave")
+    return erros
+
+
 if __name__ == "__main__":
     try:
-        validar(json.loads(Path(sys.argv[1]).read_text()))
+        caminho = Path(sys.argv[1])
+        validar(json.loads(caminho.read_text()))
+        dossie = caminho.with_name("dossie.json")
+        if dossie.is_file():
+            erros = conferir_derivados(json.loads(dossie.read_text()))
+            if erros:
+                raise ValueError("; ".join(erros))
     except (ValueError, OSError) as erro:
         sys.exit(f"Schema: {erro}")
     print("Schema aprovado")
