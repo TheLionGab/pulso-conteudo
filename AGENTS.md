@@ -15,9 +15,10 @@ Um produto só: o **Pulso Brasil**, vídeo diário que entra no app Pulso do Cam
 | Push do episódio | cron `push-pulso-news-diario` no Supabase do app | 06:00 Cuiabá |
 | Semanal | `tools/pulso-semanal/` (launchd `com.lion.pulso-news-semanal`) | domingo |
 
-Tudo o mais é passado e fica em `arquivo/` (só leitura): os projetos HyperFrames de 10/2026,
-marketing, institucional, o diário local do Mac (`agendado.sh`). Não ressuscitar nem copiar dali
-sem pedido do dono. O gerador antigo `scripts/pulso-news/diario` e o workflow
+Não existe outro vídeo nem outro molde. Os projetos HyperFrames de 10/2026, marketing, institucional
+e o diário local do Mac (`agendado.sh`) foram excluídos em 01/12/2026 por pedido do dono ("vídeos
+horríveis"); estão só no histórico do Git (último commit com eles: `f70ee6a`). Não
+ressuscitar, copiar nem usar de referência. O gerador antigo `scripts/pulso-news/diario` e o workflow
 `pulso-news-diario.yml` do repo do app estão desligados desde 25/11/2026.
 
 ## Design

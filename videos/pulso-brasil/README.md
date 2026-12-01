@@ -44,7 +44,7 @@ Claude só escreve `episodio.json` e `dossie.json`, acervo do bucket privado
 k2-fsa). Agenda: **05:30 Cuiabá** (publicar automático com `PULSO_PUBLICAR_AGENDADO=true`).
 Push no app: **06:00 Cuiabá** (`push-pulso-news-diario`, Pulso-Do-Campo). Reserva no Mac:
 `~/bin/lion-pulso-manha-diario` + `com.lion.pulso-manha-diario.plist` (05:30 e 06:00).
-O diário local do Mac (`agendado.sh`, 13:30) foi arquivado em 01/12/2026 (`arquivo/pulso-brasil-mac/`).
+O diário local do Mac (`agendado.sh`, 13:30) foi excluído em 01/12/2026; o diário roda só no workflow.
 Visual: `DESIGN.md` nesta pasta.
 `exemplos/2026-11-24-dolar-soja/` é o episódio-exemplo (forma e prova do workflow).
 

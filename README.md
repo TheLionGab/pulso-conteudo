@@ -9,7 +9,6 @@ como "Pulso News"), e do resumo semanal. Mapa, design e limites para agentes: `A
 | `.github/workflows/pulso-brasil-diario.yml` | gera, confere e publica o episódio do dia, 05:30 Cuiabá |
 | `tools/pulso-semanal/` | resumo de domingo |
 | `tools/pulso_news_app.py` | pacote aprovado → catálogo do app (abaixo) |
-| `arquivo/` | tudo que não é o pipeline atual, só leitura (`arquivo/README.md`) |
 
 - Saída de render não entra no Git (`.gitignore`).
 - Caminhos de binário opcionais: `.env.example`.
@@ -17,8 +16,8 @@ como "Pulso News"), e do resumo semanal. Mapa, design e limites para agentes: `A
 ## De onde veio
 
 Importado da `main` do Pulso-Do-Campo em `bd08277` (19/10/2026), para o app ficar só com código.
-Em 01/12/2026 os projetos HyperFrames, marketing e institucional foram para `arquivo/` e o diário
-local do Mac foi desligado: o vídeo do app sai só do workflow acima.
+Em 01/12/2026 os projetos HyperFrames, marketing e institucional foram excluídos (ficam só no
+histórico do Git) e o diário local do Mac foi desligado: o vídeo do app sai só do workflow acima.
 
 ## Distribuição do Pulso News
 
