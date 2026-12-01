@@ -49,7 +49,8 @@ Entradas (no fim deste texto): Dia, Pasta e Molde.
    - Toda cultura e papel de `pulso-mercado.json` do último pregão pode ser o fato do dia, não só soja.
    - Todo episódio leva pelo menos uma linha ancorada no banco do app: um dado mais recente da PTAX ou do IMEA
      MT soja/milho com `banco` (o gate de frescor reprova dossiê sem linha ancorada). Se o fato do dia vier de
-     outra fonte, use essa âncora como segunda batida do vídeo (contexto do dia), curta.
+     outra fonte, essa âncora fica só no dossiê e na `legenda_instagram`: não vira cena nem fala no vídeo
+     (um assunto por episódio, regra 1 de `Molde/DESIGN.md`).
 
 3. Escreva `episodio.json` e `dossie.json` seguindo `Molde/episodio.schema.json`,
    `Molde/exemplos/` e o episódio de 2026-11-24 em `Molde/exemplos/2026-11-24-dolar-soja/`
@@ -77,6 +78,15 @@ Entradas (no fim deste texto): Dia, Pasta e Molde.
    - Gancho: a 1ª frase abre pelo número. O 1º `*{…}*` vem até a 5ª palavra
      ("O dólar subiu *{4,2%|…}* em uma semana."), e a cena 1 (`gancho_numero`) mostra
      esse número. O `episodio.py` reprova se não vier.
+   - Forma do vídeo (`Molde/DESIGN.md`, regras 1 a 5; vale acima da ordem de cenas do exemplo):
+     a) Um assunto só. Mercado (soja, milho, PTAX) só aparece quando é o fato do dia.
+     b) Um número manda: o do gancho é o mesmo das cenas e da fala. Número derivado (hoje e amanhã,
+        parte do total) aparece como parte dele ("23 dos 61"), nunca como outro total solto.
+     c) Consequência primeiro: o gancho diz o que muda para o produtor ("61 municípios de MT com
+        tempestade na quarta: dá para pulverizar?"), não o que o órgão fez ("o INMET emitiu").
+     d) O que fazer até 12 s: a cena `checklist_acao` é a 2ª ou a 3ª cena, não a penúltima.
+     e) No máximo 2 itens em `cards` e em `barras`; um número grande por item.
+     f) `fonte` da cena: fonte e data numa linha curta (até ~45 caracteres), ex.: "INMET · avisos de 01/12".
    - Gráfico `serie_linha`: todos os pontos da série, em ordem de data.
    - Barras são medida, não enfeite. `percentual` só quando o número é parte de um todo
      (90,8% da área): o `percentual` é o próprio número. Para comparar variações
