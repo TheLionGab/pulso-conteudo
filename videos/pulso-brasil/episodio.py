@@ -150,6 +150,34 @@ def validar_barras(cenas):
             raise ValueError(f"cenas: {cena['id']}: cada barra precisa de número para o tamanho sair dele")
 
 
+FORMA_DESDE = "2026-12-02"  # episódios (e exemplos) de antes disso são anteriores às regras de forma
+ACAO_ATE = 3  # DESIGN.md regra 4: a cena de ação vem até a 3ª cena (~12 s)
+ITENS_MAX = 2  # regra 5: no máximo 2 cards (ou barras) por cena
+MERCADO = re.compile(r"soja|milho|d[oó]lar|ptax|c[aâ]mbio|pra[cç]a|imea|algod|boi", re.I)
+FONTE_MERCADO = re.compile(r"IMEA|PTAX|Banco Central")
+
+
+def validar_forma(episodio):
+    """Regras 1, 4 e 5 do DESIGN.md para o episódio do dia (os exemplos antigos são anteriores a elas).
+
+    Em 01/12/2026 o vídeo da tempestade trouxe uma cena de soja e dólar no meio e o "o que fazer"
+    só aos 32 s: a pauta pedia, mas nada reprovava.
+    """
+    cenas = episodio["cenas"]
+    acoes = [i for i, c in enumerate(cenas) if c["tipo"] == "checklist_acao"]
+    if len(acoes) != 1 or acoes[0] >= ACAO_ATE:
+        raise ValueError(f"cenas: uma checklist_acao, na 2ª ou 3ª cena (DESIGN regra 4); posições: {[i + 1 for i in acoes]}")
+    for c in cenas:
+        if c["tipo"] in ("cards", "barras") and len(c.get("itens", [])) > ITENS_MAX:
+            raise ValueError(f"cenas: {c['id']}: no máximo {ITENS_MAX} itens (DESIGN regra 5)")
+    assunto = f"{episodio.get('pauta_id', '')} {episodio.get('tema', '')} {episodio.get('titulo', '')}"
+    if not MERCADO.search(assunto):
+        for c in cenas:
+            if FONTE_MERCADO.search(f"{c.get('fonte', '')} {c.get('titulo', '')}"):
+                raise ValueError(f"cenas: {c['id']}: mercado (IMEA/PTAX) num episódio de outro assunto;"
+                                 " a âncora fica só no dossiê e na legenda (DESIGN regra 1)")
+
+
 def conferir_derivados(dossie):
     """Refaz os derivados do dossiê com a mesma conta do G1 (gates/g1_dossie.py) e devolve as divergências.
 
@@ -184,7 +212,9 @@ def conferir_derivados(dossie):
 if __name__ == "__main__":
     try:
         caminho = Path(sys.argv[1])
-        validar(json.loads(caminho.read_text()))
+        episodio = validar(json.loads(caminho.read_text()))
+        if episodio["data"] >= FORMA_DESDE:
+            validar_forma(episodio)
         dossie = caminho.with_name("dossie.json")
         if dossie.is_file():
             erros = conferir_derivados(json.loads(dossie.read_text()))
