@@ -100,7 +100,11 @@ Entradas (no fim deste texto): Dia, Pasta e Molde.
    - `legenda_instagram` rica: série dia a dia dos números do vídeo, a conta explicada,
      a ressalva "IMEA é indicador, não preço de balcão. Não é recomendação de venda.",
      dias sem dado (feriado) ditos, chamada para o Pulso Pro (veja o fecho abaixo) e até 5 hashtags.
-   - Título e push: fato com número, sem causa.
+   - Título e push: fato com número, sem causa. `push.titulo` abre pelo que muda para o produtor
+     (ex.: "Tempestade em 61 municípios de MT na quarta"). `push.corpo` traz o número e a data e termina
+     com o que ele confere no app, ligado ao benefício do fecho e na 2ª pessoa ("Veja a sua praça.",
+     "Veja se o seu município está na lista."); não cite recurso que o app não tem. Sem preço do Pro,
+     "grátis", urgência falsa ou promessa de resultado.
 
 4. Fecho (última cena, `fecho_app`): liga o fato do dia ao benefício do Pulso Pro que o resolve
    (os benefícios reais do app; não invente outro). Não diga "de graça", "grátis", "baixe grátis", nem preço,
