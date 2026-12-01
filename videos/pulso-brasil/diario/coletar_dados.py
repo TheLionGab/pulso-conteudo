@@ -23,7 +23,7 @@ opcionais que foram gravados. O --conferir reprova se algum mudou ou sumiu, ou s
 arquivo (nem link simbólico).
 
 Ambiente: SUPABASE_SERVICE_ROLE_KEY (obrigatória; nunca impressa nem gravada) e SUPABASE_URL
-(padrão: projeto do Pulso). Mac (agendado.sh) e nuvem (pulso-brasil-diario.yml) usam este mesmo caminho.
+(padrão: projeto do Pulso). Quem chama é o workflow pulso-brasil-diario.yml.
 Saída: 0 coletou; 3 sem dado novo para episódio (grava sem-episodio.txt com o motivo); 1 erro.
 """
 import datetime as dt
