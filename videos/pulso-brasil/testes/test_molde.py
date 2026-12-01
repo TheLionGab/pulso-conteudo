@@ -8,7 +8,7 @@ from unittest import mock
 
 from assets.integridade import verificar
 from audio.roteiro import parse_validado
-from episodio import conferir_derivados, validar
+from episodio import conferir_derivados, validar, validar_forma
 from gates.g_forma import checar as checar_formato
 from gates.g_repeticao import checar as checar_repeticao
 from gates.g_voz import checar as checar_voz
@@ -133,6 +133,32 @@ class Molde(unittest.TestCase):
             (pasta / 'episodio.json').write_text(json.dumps(ep))
             (pasta / 'fontes/f.json').write_text(json.dumps({'a': 10.0, 'b': 8.0, 'c': 1}))
             self.assertIn('mudou depois de travado', self._g1(pasta).stdout)
+
+    def test_forma_do_design(self):
+        # 01/12/2026: tempestade com cena de soja e dólar no meio e a ação só na 5ª cena.
+        ex = json.loads((ROOT / 'exemplos/2026-11-24-dolar-soja/episodio.json').read_text())
+        cenas = {c['id']: c for c in ex['cenas']}
+        with self.assertRaisesRegex(ValueError, 'regra 4'):
+            validar_forma(ex)  # ação na 5ª cena
+        bom = dict(ex, cenas=[cenas[i] for i in ('intro', 'acao', 'conta', 'fecho')])
+        validar_forma(bom)
+        tempestade = dict(bom, pauta_id='tempestade-inmet-0212', tema='Aviso do INMET em MT',
+                          titulo='Tempestade em 61 municípios de MT')
+        with self.assertRaisesRegex(ValueError, 'regra 1'):
+            validar_forma(tempestade)
+        sem_mercado = [dict(c, fonte='INMET · avisos de 02/12') for c in bom['cenas']]
+        validar_forma(dict(tempestade, cenas=sem_mercado))
+        tres = dict(cenas['pracas'], itens=cenas['pracas']['itens'] * 2)
+        with self.assertRaisesRegex(ValueError, 'regra 5'):
+            validar_forma(dict(bom, cenas=[cenas['intro'], cenas['acao'], tres, cenas['fecho']]))
+        caminho = ROOT / 'episodio.py'
+        with tempfile.TemporaryDirectory() as tmp:
+            for data, codigo in (('2026-11-24', 0), ('2026-12-02', 1)):
+                with self.subTest(data=data):
+                    arq = Path(tmp) / 'episodio.json'
+                    arq.write_text(json.dumps(dict(ex, data=data)))
+                    r = subprocess.run([sys.executable, caminho, arq], cwd=ROOT, capture_output=True, text=True)
+                    self.assertEqual(r.returncode, codigo, r.stderr)
 
     def test_derivados_iguais_ao_g1(self):
         # 30/11/2026: dossiê com 8,04 (truncado) e G1 com 8,05 (arredondado) reprovaram o episódio.

@@ -78,7 +78,8 @@ Entradas (no fim deste texto): Dia, Pasta e Molde.
    - Gancho: a 1ª frase abre pelo número. O 1º `*{…}*` vem até a 5ª palavra
      ("O dólar subiu *{4,2%|…}* em uma semana."), e a cena 1 (`gancho_numero`) mostra
      esse número. O `episodio.py` reprova se não vier.
-   - Forma do vídeo (`Molde/DESIGN.md`, regras 1 a 5; vale acima da ordem de cenas do exemplo):
+   - Forma do vídeo (`Molde/DESIGN.md`, regras 1 a 5; vale acima da ordem de cenas do exemplo; o
+     `episodio.py` reprova a, d e e, inclusive cena com IMEA/PTAX/Banco Central fora de episódio de mercado):
      a) Um assunto só. Mercado (soja, milho, PTAX) só aparece quando é o fato do dia.
      b) Um número manda: o do gancho é o mesmo das cenas e da fala. Número derivado (hoje e amanhã,
         parte do total) aparece como parte dele ("23 dos 61"), nunca como outro total solto.
