@@ -8,6 +8,10 @@ export const BEAT = 60 / 104;
 export const REELS = { topo: 232, baseLegenda: 420, larguraLegenda: 840, fonte: 52 };
 /** Topo do conteúdo das cenas: logo abaixo do cabeçalho. */
 export const TOPO_CENA = REELS.topo + 112;
+/** Altura máxima da legenda (3 linhas de REELS.fonte, com o padding) mais 24 px de folga. */
+export const ALTURA_LEGENDA = 3 * Math.ceil(REELS.fonte * 1.18) + 34 + 24;
+/** DESIGN.md regra 6: altura útil da cena, do topo até a faixa da legenda. */
+export const ALTURA_CENA = H - TOPO_CENA - REELS.baseLegenda - ALTURA_LEGENDA;
 
 export const LogoMarca: React.FC<{ size: number; k?: number; brilho?: number; id?: string }> = ({ size, k = 1, brilho = 0, id = 'lg' }) => {
   const pulso = 'M220 462H350L405 405L467 536L548 310L618 462H804';
