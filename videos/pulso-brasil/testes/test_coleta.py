@@ -315,6 +315,11 @@ class FontesOpcionais(unittest.TestCase):
         self.assertEqual(list(r['regioes']['Sorriso']['dias']), ['2026-11-25', '2026-11-26'])
         with self.assertRaisesRegex(coleta.SemFonte, 'velha'):
             coleta.resumir_chuva(ENSEMBLE, {'5107925': 'Sorriso'}, '2026-11-28')
+        # Duas rodadas do mesmo município: vale a mais recente, em qualquer ordem de leitura.
+        velha = ens('5107925', 99.0, 99.0, 99.0, rodada='2026-11-23 00:00:00+00')
+        for linhas in ([velha, ENSEMBLE[0]], [ENSEMBLE[0], velha]):
+            r = coleta.resumir_chuva(linhas, {'5107925': 'Sorriso'}, '2026-11-24')
+            self.assertEqual(r['regioes']['Sorriso']['dias']['2026-11-24']['p50_mediana_mm'], 1.0)
 
     def test_noticias_limpam_fonte_url_commodities_e_regiao(self):
         def art(**kw):

@@ -43,13 +43,15 @@ Entradas (no fim deste texto): Dia, Pasta e Molde.
      contratar frete. O episódio responde "o que eu faço com isso?". Fato de órgão sem decisão (aviso emitido,
      relatório publicado, número institucional) nunca é o assunto; no máximo apoio de um assunto que é decisão.
    - Perguntas de Mato Grosso por época (calendário da soja e do milho safrinha):
-     set–nov: "Já choveu para plantar?", "Vale fechar insumo agora?", "Como está o preço da safra nova?"
+     set–nov: "Já choveu para plantar?", "Quanto o insumo subiu ou caiu?", "Quanto paga a safra nova?"
      dez–jan: "Tenho janela para pulverizar (fungicida) antes da chuva?", "A chuva da semana atrapalha?",
-       "Vendo a soja nova agora ou espero?", "O adubo e a semente do milho subiram?"
+       "Quanto a soja mudou na semana?", "O adubo e a semente do milho subiram?"
      fev–mar: "Tenho janela para colher e plantar o milho?", "Minha praça paga mais que a vizinha?",
        "O frete subiu na colheita?"
-     abr–jun: "A chuva vai segurar o milho safrinha?", "Vendo a soja que guardei?"
-     jul–ago: "Como está o milho na minha praça?", "Quando fecho o insumo da próxima safra?"
+     abr–jun: "A chuva vai segurar o milho safrinha?", "Quanto vale a soja guardada na minha praça?"
+     jul–ago: "Como está o milho na minha praça?", "Quanto o insumo da próxima safra mudou?"
+     A resposta é sempre número e fato. Em preço e insumo, o produtor decide com o número; o episódio nunca diz
+     se é hora de vender ou comprar (a regra do passo 3 contra orientação de venda continua valendo).
    - Para cada pergunta da época, veja se as fontes do dia a respondem com número e meça o tamanho do impacto
      só com número das fontes. Escolha a pergunta da época com o maior impacto que não repete assunto:
      a) Chuva e janela de aplicação (`pulso-chuva.json`): quantas regiões têm chuva forte (mediana de 10 mm ou
@@ -66,8 +68,9 @@ Entradas (no fim deste texto): Dia, Pasta e Molde.
      número ou palavras diferentes: o `pauta_id` é `<assunto>-<DDMM>` (ex.: `soja-pracas-mt-2511`) e o
      `<assunto>` não pode ser igual ao de um desses 5 (o `g_repeticao` reprova). Se a melhor pergunta do dia é um
      assunto repetido, escolha a seguinte.
-   - Abertura: a 1ª frase é a pergunta do produtor respondida com o número ("Quer pulverizar? Na região de
-     Cáceres, a previsão é de *{20 mm|vinte milímetros}* na quinta."), nunca o nome do órgão.
+   - Abertura: a 1ª frase é a pergunta do produtor respondida com o número, com o 1º `*{…}*` até a 5ª palavra
+     ("Quer pulverizar? Em *{10|dez}* das 18 regiões de MT, a previsão é de chuva forte na quinta."), nunca o
+     nome do órgão.
    - Toda cultura e papel de `pulso-mercado.json` do último pregão pode ser o fato do dia, não só soja.
    - Todo episódio leva pelo menos uma linha ancorada no banco do app: um dado mais recente da PTAX ou do IMEA
      MT soja/milho com `banco` (o gate de frescor reprova dossiê sem linha ancorada). Se o fato do dia vier de

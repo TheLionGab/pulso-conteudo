@@ -512,12 +512,14 @@ def mediana(valores):
 def resumir_chuva(ensemble, regioes, dia):
     """Previsão de chuva dos 7 dias por região imediata do IBGE (Sorriso, Rondonópolis...): a mediana dos
     municípios de cada dia, os dias de janela e o 1º dia de chuva forte. Conta determinística, sem modelo."""
-    por_regiao, rodadas = {}, set()
-    for l in ensemble:
+    por_regiao, rodadas, vistos = {}, set(), set()
+    # Mais de uma rodada por município: só a mais recente entra.
+    for l in sorted(ensemble, key=lambda l: str(l.get("rodada")), reverse=True):
         regiao = regioes.get(str(l.get("ibge")))
         dias = l.get("dias") if isinstance(l.get("dias"), list) else []
-        if not regiao or not dias:
+        if not regiao or not dias or str(l.get("ibge")) in vistos:
             continue
+        vistos.add(str(l.get("ibge")))
         rodadas.add(str(l.get("rodada"))[:10])
         mun = por_regiao.setdefault(regiao, {})
         mun[str(l["ibge"])] = {str(d["dia"])[:10]: float(d["p50_mm"]) for d in dias
