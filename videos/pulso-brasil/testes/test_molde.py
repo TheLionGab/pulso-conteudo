@@ -8,7 +8,7 @@ from unittest import mock
 
 from assets.integridade import verificar
 from audio.roteiro import parse_validado
-from episodio import validar
+from episodio import conferir_derivados, validar
 from gates.g_forma import checar as checar_formato
 from gates.g_repeticao import checar as checar_repeticao
 from gates.g_voz import checar as checar_voz
@@ -133,6 +133,31 @@ class Molde(unittest.TestCase):
             (pasta / 'episodio.json').write_text(json.dumps(ep))
             (pasta / 'fontes/f.json').write_text(json.dumps({'a': 10.0, 'b': 8.0, 'c': 1}))
             self.assertIn('mudou depois de travado', self._g1(pasta).stdout)
+
+    def test_derivados_iguais_ao_g1(self):
+        # 30/11/2026: dossiê com 8,04 (truncado) e G1 com 8,05 (arredondado) reprovaram o episódio.
+        a, b = 5.4027, 5.0002
+        with tempfile.TemporaryDirectory() as tmp:
+            pasta = Path(tmp)
+            (pasta / 'fontes').mkdir()
+            (pasta / 'fontes/f.json').write_text(json.dumps({'a': a, 'b': b}))
+            linhas = [dict(id=k, numero=v, json_campo=dict(arquivo='fontes/f.json', caminho=[k]))
+                      for k, v in (('a', a), ('b', b))]
+            for valor, aprova in ((8.04, False), (8.05, True)):
+                with self.subTest(valor=valor):
+                    dossie = dict(linhas=linhas, derivados=[dict(id='d', de=['a', 'b'], formula='A / B - 1', valor=valor)])
+                    (pasta / 'dossie.json').write_text(json.dumps(dossie))
+                    self.assertEqual(self._g1(pasta, '--travar').returncode == 0, aprova)
+                    erros = conferir_derivados(dossie)
+                    self.assertEqual(erros == [], aprova, erros)
+                    if not aprova:
+                        self.assertIn('use 8.05', erros[0])
+        razao = dict(linhas=[dict(id='ha', numero=5000.0), dict(id='sc', numero=60.0), dict(id='p', numero=80.0)],
+                     derivados=[dict(id='rsc', de=['ha', 'sc'], formula='HA / SC', valor=83.33),
+                                dict(id='dif', de=['rsc', 'p'], formula='RSC - P', valor=3.33)])
+        self.assertEqual(conferir_derivados(razao), [])
+        self.assertIn('fórmula não suportada', conferir_derivados(dict(razao, derivados=[
+            dict(id='x', de=['ha', 'sc'], formula='HA * SC', valor=1)]))[0])
 
     def test_montar_exige_hashes_da_sintese(self):
         with tempfile.TemporaryDirectory() as tmp:
