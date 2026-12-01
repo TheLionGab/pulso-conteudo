@@ -18,6 +18,8 @@ vazia ou com erro, a fonte é pulada e a coleta segue; só PTAX e IMEA derrubam 
   pulso-insumos.json/.sql      cotacoes.v_insumos_precos_vigentes (insumos, Conab MT) com a variação.
   pulso-noticias.json/.sql     noticias.artigos das últimas 72 h (manchetes).
   inmet-avisos.json/.consulta.txt  avisos ativos do INMET com município de MT (API pública do INMET).
+  pulso-chuva.json/.sql        previsão de chuva dos 7 dias (agromet.chuva_ensemble_municipio) por região imediata
+                               do IBGE: mediana por dia, dias de janela e 1º dia de chuva forte.
 E a trava (--trava, FORA da pasta do dia, onde o modelo não escreve): sha256 dos arquivos obrigatórios e dos
 opcionais que foram gravados. O --conferir reprova se algum mudou ou sumiu, ou se fontes/ ganhou qualquer
 arquivo (nem link simbólico).
@@ -51,6 +53,7 @@ OPCIONAIS = {
     "insumos": ("fontes/pulso-insumos.json", "fontes/pulso-insumos.sql"),
     "noticias": ("fontes/pulso-noticias.json", "fontes/pulso-noticias.sql"),
     "inmet": ("fontes/inmet-avisos.json", "fontes/inmet-avisos.consulta.txt"),
+    "chuva": ("fontes/pulso-chuva.json", "fontes/pulso-chuva.sql"),
 }
 ARQUIVOS_OPCIONAIS = tuple(a for par in OPCIONAIS.values() for a in par)
 CONHECIDOS = frozenset(ARQUIVOS) | frozenset(ARQUIVOS_OPCIONAIS)
@@ -495,8 +498,80 @@ def coletar_inmet(ctx):
     return dados, consulta
 
 
+CHUVA_SECA_MM = 2.0  # mediana do dia abaixo disso: dia de janela (pouca chuva para lavar a aplicação)
+CHUVA_FORTE_MM = 10.0  # mediana do dia a partir disso: chuva que para a máquina
+CHUVA_IDADE_MAX = 2  # rodada do ensemble com mais de 2 dias não é previsão da semana
+
+
+def mediana(valores):
+    v = sorted(valores)
+    meio = len(v) // 2
+    return round(v[meio] if len(v) % 2 else (v[meio - 1] + v[meio]) / 2, 1)
+
+
+def resumir_chuva(ensemble, regioes, dia):
+    """Previsão de chuva dos 7 dias por região imediata do IBGE (Sorriso, Rondonópolis...): a mediana dos
+    municípios de cada dia, os dias de janela e o 1º dia de chuva forte. Conta determinística, sem modelo."""
+    por_regiao, rodadas = {}, set()
+    for l in ensemble:
+        regiao = regioes.get(str(l.get("ibge")))
+        dias = l.get("dias") if isinstance(l.get("dias"), list) else []
+        if not regiao or not dias:
+            continue
+        rodadas.add(str(l.get("rodada"))[:10])
+        mun = por_regiao.setdefault(regiao, {})
+        mun[str(l["ibge"])] = {str(d["dia"])[:10]: float(d["p50_mm"]) for d in dias
+                               if isinstance(d, dict) and d.get("dia") and d.get("p50_mm") is not None}
+    if not por_regiao:
+        raise SemFonte("ensemble de chuva sem município de MT com região")
+    rodada = max(rodadas)
+    if (dt.date.fromisoformat(dia) - dt.date.fromisoformat(rodada)).days > CHUVA_IDADE_MAX:
+        raise SemFonte(f"rodada do ensemble de {rodada}, velha para a semana de {dia}")
+    saida, forte_por_dia = {}, {}
+    for regiao, mun in sorted(por_regiao.items()):
+        datas = sorted({d for serie in mun.values() for d in serie if d >= dia})
+        serie = {}
+        for d in datas:
+            valores = [s[d] for s in mun.values() if d in s]
+            serie[d] = {"p50_mediana_mm": mediana(valores), "municipios": len(valores),
+                        "municipios_ate_2mm": sum(v < CHUVA_SECA_MM for v in valores),
+                        "municipios_10mm_ou_mais": sum(v >= CHUVA_FORTE_MM for v in valores)}
+        fortes = [d for d, s in serie.items() if s["p50_mediana_mm"] >= CHUVA_FORTE_MM]
+        for d in fortes[:1]:
+            forte_por_dia[d] = forte_por_dia.get(d, 0) + 1
+        saida[regiao] = {"municipios": len(mun), "dias": serie,
+                         "dias_janela": sum(s["p50_mediana_mm"] < CHUVA_SECA_MM for s in serie.values()),
+                         "primeiro_dia_chuva_forte": fortes[0] if fortes else None,
+                         "soma_7d_mediana_mm": round(sum(s["p50_mediana_mm"] for s in serie.values()), 1)}
+    return {"rodada": rodada, "total_regioes": len(saida), "total_municipios": sum(r["municipios"] for r in saida.values()),
+            "regioes_por_primeiro_dia_chuva_forte": dict(sorted(forte_por_dia.items())),
+            "regioes_sem_chuva_forte_na_semana": sum(r["primeiro_dia_chuva_forte"] is None for r in saida.values()),
+            "regioes": saida}
+
+
+def coletar_chuva(ctx):
+    """Previsão de chuva por ensemble (agromet do app) dos municípios de MT, agregada por região imediata."""
+    q_ens = f"chuva_ensemble_municipio?select=ibge,rodada,dias&uf=eq.MT&limit={LIMITE_LINHAS}"
+    q_reg = f"cidade_regiao?select=ibge_code,regiao_imediata_nome&uf=eq.MT&limit={LIMITE_LINHAS}"
+    ensemble = ctx.ler_completo(q_ens, "agromet")
+    regioes = {str(l["ibge_code"]).strip(): str(l["regiao_imediata_nome"]) for l in ctx.ler_completo(q_reg, "cotacoes")
+               if l.get("ibge_code") and l.get("regiao_imediata_nome")}
+    resumo = resumir_chuva(ensemble, regioes, ctx.dia)
+    sql = ["select e.ibge, e.rodada, e.dias, c.regiao_imediata_nome from agromet.chuva_ensemble_municipio e "
+           "join cotacoes.cidade_regiao c on c.ibge_code = e.ibge where e.uf = 'MT'"]
+    dados = {"consulta_em": agora_utc(), "dia": ctx.dia,
+             "origem": "Pulso do Campo, agromet.chuva_ensemble_municipio (previsão por ensemble, mediana p50 por município) "
+                       "e cotacoes.cidade_regiao (região imediata do IBGE), só leitura por REST",
+             "regra": f"por região e dia, a mediana do p50 dos municípios; janela = mediana abaixo de {CHUVA_SECA_MM:g} mm; "
+                      f"chuva forte = mediana de {CHUVA_FORTE_MM:g} mm ou mais. É previsão, não certeza.",
+             **resumo, "sql": sql}
+    return dados, texto_consulta("agromet.chuva_ensemble_municipio + cotacoes.cidade_regiao", sql,
+                                 [f"GET (Accept-Profile: agromet) {ctx.base}/rest/v1/{q_ens}",
+                                  f"GET (Accept-Profile: cotacoes) {ctx.base}/rest/v1/{q_reg}"])
+
+
 COLETORES = (("mercado", coletar_mercado), ("referencias", coletar_referencias), ("insumos", coletar_insumos),
-             ("noticias", coletar_noticias), ("inmet", coletar_inmet))
+             ("noticias", coletar_noticias), ("inmet", coletar_inmet), ("chuva", coletar_chuva))
 
 
 def gravar_opcional(pasta, nome, dados, consulta):
