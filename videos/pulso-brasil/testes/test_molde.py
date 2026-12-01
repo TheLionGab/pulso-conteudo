@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -8,7 +9,7 @@ from unittest import mock
 
 from assets.integridade import verificar
 from audio.roteiro import parse_validado
-from episodio import conferir_derivados, validar, validar_forma
+from episodio import conferir_derivados, conferir_travas, validar, validar_forma
 from gates.g_forma import checar as checar_formato
 from gates.g_repeticao import checar as checar_repeticao
 from gates.g_voz import checar as checar_voz
@@ -140,8 +141,28 @@ class Molde(unittest.TestCase):
         cenas = {c['id']: c for c in ex['cenas']}
         with self.assertRaisesRegex(ValueError, 'regra 4'):
             validar_forma(ex)  # ação na 5ª cena
-        bom = dict(ex, cenas=[cenas[i] for i in ('intro', 'acao', 'conta', 'fecho')])
+        # numeros_chave só com o que o vídeo mostra: 4,16 sai como 4,2% e 5,8573 como 5,86.
+        bom = dict(ex, cenas=[cenas[i] for i in ('intro', 'acao', 'conta', 'fecho')], numeros_chave=ex['numeros_chave'][:2])
         validar_forma(bom)
+        # 02/12/2026 (ensaio): a âncora em numeros_chave repetia a de 01/12 e o g_repeticao matava o episódio.
+        with self.assertRaisesRegex(ValueError, 'numeros_chave: 138.66'):
+            validar_forma(dict(bom, numeros_chave=ex['numeros_chave'][:3]))
+        # O schema aceita "5,86" (texto) e o ponto da série (5,9708 em 23/11) é número mostrado.
+        nc = [dict(ex['numeros_chave'][0], numero='5,86'), dict(ex['numeros_chave'][0], numero=5.9708)]
+        validar_forma(dict(bom, cenas=[cenas[i] for i in ('intro', 'acao', 'serie', 'fecho')], numeros_chave=nc))
+        with self.assertRaisesRegex(ValueError, 'numeros_chave: 5.5686'):
+            validar_forma(dict(bom, numeros_chave=[dict(nc[0], numero=5.5686)]))
+        # 02/12/2026 (ensaio): "Sábado, 06/12" e "Domingo, 07/12" eram domingo e segunda.
+        datado = dict(bom, data='2026-12-02')
+        for texto, certo in (('Sábado, 06/12', False), ('domingo, 06/12', True), ('na quinta, dia 3', True),
+                             ('na sexta, dia 3', False), ('QUARTA, 02/12/2026', True), ('Na quinta, 10 regiões', True)):
+            with self.subTest(texto=texto):
+                ep = dict(datado, resumo=texto)
+                if certo:
+                    validar_forma(ep)
+                else:
+                    with self.assertRaisesRegex(ValueError, 'dia da semana errado'):
+                        validar_forma(ep)
         tempestade = dict(bom, pauta_id='tempestade-inmet-0212', tema='Aviso do INMET em MT',
                           titulo='Tempestade em 61 municípios de MT')
         with self.assertRaisesRegex(ValueError, 'regra 1'):
@@ -159,6 +180,19 @@ class Molde(unittest.TestCase):
                     arq.write_text(json.dumps(dict(ex, data=data)))
                     r = subprocess.run([sys.executable, caminho, arq], cwd=ROOT, capture_output=True, text=True)
                     self.assertEqual(r.returncode, codigo, r.stderr)
+
+    def test_autor_nao_escreve_fontes_sha256(self):
+        # 02/12/2026 (ensaio): "fontes_sha256": {} fez o workflow pular o --travar e o G1 reprovar tudo.
+        with tempfile.TemporaryDirectory() as tmp:
+            pasta = Path(tmp)
+            (pasta / 'fontes').mkdir()
+            (pasta / 'fontes/f.json').write_text('{"a": 1}')
+            sha = hashlib.sha256(b'{"a": 1}').hexdigest()
+            self.assertEqual(conferir_travas({}, pasta), [])
+            self.assertEqual(conferir_travas({'fontes_sha256': {'fontes/f.json': sha}}, pasta), [])
+            for travas in ({}, {'fontes/f.json': '0' * 64}, {'fontes/x.json': sha}):
+                with self.subTest(travas=travas):
+                    self.assertTrue(conferir_travas({'fontes_sha256': travas}, pasta))
 
     def test_derivados_iguais_ao_g1(self):
         # 30/11/2026: dossiê com 8,04 (truncado) e G1 com 8,05 (arredondado) reprovaram o episódio.

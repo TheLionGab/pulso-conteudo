@@ -309,6 +309,9 @@ class FontesOpcionais(unittest.TestCase):
         self.assertEqual(c['regioes']['Rondonópolis']['primeiro_dia_chuva_forte'], '2026-11-25')
         self.assertEqual(c['regioes_por_primeiro_dia_chuva_forte'], {'2026-11-25': 1, '2026-11-26': 1})
         self.assertEqual(c['regioes_sem_chuva_forte_na_semana'], 0)
+        # Dia da semana vem pronto (02/12/2026: o autor chamou 06/12, domingo, de sábado).
+        self.assertEqual(c['dias_semana'], {'2026-11-24': 'terça', '2026-11-25': 'quarta', '2026-11-26': 'quinta'})
+        self.assertIn('ECMWF', c['modelo'])
         self.assertIn('agromet.chuva_ensemble_municipio', (self.pasta / 'fontes/pulso-chuva.sql').read_text())
         # Dia anterior ao do episódio não entra; rodada velha não vira previsão da semana.
         r = coleta.resumir_chuva(ENSEMBLE, {'5107925': 'Sorriso'}, '2026-11-25')
