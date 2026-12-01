@@ -1,5 +1,6 @@
 """Valida o subconjunto de JSON Schema usado no contrato local, sem instalação."""
 from datetime import date
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -176,6 +177,87 @@ def validar_forma(episodio):
             if FONTE_MERCADO.search(f"{c.get('fonte', '')} {c.get('titulo', '')}"):
                 raise ValueError(f"cenas: {c['id']}: mercado (IMEA/PTAX) num episódio de outro assunto;"
                                  " a âncora fica só no dossiê e na legenda (DESIGN regra 1)")
+    validar_numeros_chave(episodio)
+    validar_semana(episodio)
+
+
+def numeros_do_texto(texto):
+    """Números pt-BR de um texto ("R$ 5,86", "−0,89%", "10 regiões"), sem sinal, com as casas exibidas."""
+    return {(float(n.replace(".", "").replace(",", ".")), len(n.partition(",")[2]))
+            for n in re.findall(r"\d+(?:\.\d{3})*(?:,\d+)?", texto)}
+
+
+def aparece(numero, visto):
+    """O número (4,16) aparece se algum número exibido é ele arredondado às casas exibidas (4,2%)."""
+    n = abs(float(str(numero).replace(",", ".")))  # o schema aceita "5,86" em numeros_chave
+    # Número com casas não casa com inteiro exibido (5,5686 não é o "6" de "06/12").
+    return any(abs(round(n, casas) - valor) < 1e-9 for valor, casas in visto if casas or n == int(n))
+
+
+def validar_numeros_chave(episodio):
+    """numeros_chave são os números do assunto: os que o vídeo mostra ou fala.
+
+    No ensaio de 02/12/2026 o autor pôs a âncora (PTAX e soja IMEA, só da legenda) em numeros_chave;
+    a soja IMEA de 30/11 já estava no episódio de 01/12 e o g_repeticao matou o episódio sem dado novo.
+    """
+    visto = set()
+    for _, texto, _ in episodio["roteiro"]:
+        visto |= numeros_do_texto(" ".join(u["exibe"] for u in parse_validado(texto)))
+    for valor in valores(episodio["cenas"]):
+        if isinstance(valor, str):
+            visto |= numeros_do_texto(valor)
+        else:  # ponto de série (pontos[].valor) e outros números das cenas, com as casas que trazem
+            visto.add((abs(valor), len(repr(float(valor)).partition(".")[2].rstrip("0"))))
+    for item in episodio["numeros_chave"]:
+        if not aparece(item["numero"], visto):
+            raise ValueError(f"numeros_chave: {item['numero']} não aparece no roteiro nem nas cenas; numeros_chave"
+                             " leva só número do assunto, e a âncora (PTAX/IMEA da legenda) fica fora dele")
+
+
+DIAS_SEMANA = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")
+DIA_COM_DATA = re.compile(r"\b(segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado|domingo)(?:-feira)?\s*[,(]?\s*"
+                          r"(?:dia\s+(\d{1,2})\b|(\d{1,2})/(\d{1,2})\b)", re.I)
+
+
+def valores(valor):
+    """Folhas de texto e número (sem bool) de um JSON."""
+    if isinstance(valor, (str, int, float)) and not isinstance(valor, bool):
+        yield valor
+    elif isinstance(valor, dict):
+        for v in valor.values():
+            yield from valores(v)
+    elif isinstance(valor, list):
+        for v in valor:
+            yield from valores(v)
+
+
+def textos(valor):
+    return (v for v in valores(valor) if isinstance(v, str))
+
+
+def validar_semana(episodio):
+    """Dia da semana colado a uma data ("sábado, 06/12", "na quinta, dia 3") tem de bater com o calendário.
+
+    No ensaio de 02/12/2026 o autor escreveu "Sábado, 06/12" e "Domingo, 07/12" (eram domingo e segunda).
+    """
+    hoje = date.fromisoformat(episodio["data"])
+    roteiro = [" ".join(u["exibe"] for u in parse_validado(t)) for _, t, _ in episodio["roteiro"]]
+    for texto in [*textos({k: v for k, v in episodio.items() if k != "roteiro"}), *roteiro]:
+        for m in DIA_COM_DATA.finditer(texto):
+            nome = m.group(1).lower().replace("terca", "terça").replace("sabado", "sábado")
+            if m.group(2):
+                datas = [hoje.fromordinal(hoje.toordinal() + d) for d in range(-3, 15)]
+                datas = [d for d in datas if d.day == int(m.group(2))]
+            else:
+                dia, mes = int(m.group(3)), int(m.group(4))
+                ano = hoje.year + (1 if mes < hoje.month - 6 else -1 if mes > hoje.month + 6 else 0)
+                try:
+                    datas = [date(ano, mes, dia)]
+                except ValueError:
+                    continue  # "sexta, 3/40" não é data
+            if not datas or DIAS_SEMANA[datas[0].weekday()] != nome:
+                certo = DIAS_SEMANA[datas[0].weekday()] if datas else "?"
+                raise ValueError(f"dia da semana errado: {m.group(0)!r} cai em {certo}; use o dias_semana das fontes")
 
 
 def conferir_derivados(dossie):
@@ -209,6 +291,26 @@ def conferir_derivados(dossie):
     return erros
 
 
+def conferir_travas(dossie, pasta):
+    """fontes_sha256 é do agendador (g1_dossie.py --travar); o autor não escreve.
+
+    No ensaio de 02/12/2026 o autor deixou "fontes_sha256": {} no dossiê: o workflow pula o --travar
+    quando a chave existe e o G1 do render reprovou todas as linhas.
+    """
+    if "fontes_sha256" not in dossie:
+        return []
+    travas = dossie["fontes_sha256"]
+    if not isinstance(travas, dict) or not travas:
+        return ["dossie.json: tire fontes_sha256 (vazio); quem trava as fontes é o agendador, depois de você"]
+    erros = []
+    for rel, sha in travas.items():
+        arq = pasta / rel
+        if not arq.is_file() or hashlib.sha256(arq.read_bytes()).hexdigest() != sha:
+            erros.append(f"dossie.json: fontes_sha256 de {rel} não confere com a cópia; tire fontes_sha256,"
+                         " quem trava é o agendador")
+    return erros
+
+
 if __name__ == "__main__":
     try:
         caminho = Path(sys.argv[1])
@@ -217,7 +319,13 @@ if __name__ == "__main__":
             validar_forma(episodio)
         dossie = caminho.with_name("dossie.json")
         if dossie.is_file():
-            erros = conferir_derivados(json.loads(dossie.read_text()))
+            dados = json.loads(dossie.read_text())
+            erros = conferir_derivados(dados)
+            # O autor do workflow só pode rodar este arquivo: o gate do Pro (que o render roda depois) vem junto.
+            sys.path.insert(0, str(ROOT / "gates"))
+            from g_conteudo_pro import falhas_de
+            erros += falhas_de(episodio, dados)
+            erros += conferir_travas(dados, caminho.parent)
             if erros:
                 raise ValueError("; ".join(erros))
     except (ValueError, OSError) as erro:
