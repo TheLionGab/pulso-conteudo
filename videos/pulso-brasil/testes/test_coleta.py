@@ -147,6 +147,16 @@ def linha_oferta(oferta_id, valor, instante, **extra):
             'market_locations': {'municipality': 'Sorriso', 'uf': 'MT'}}
 
 
+def ens(ibge, *mm, rodada='2026-11-24 00:00:00+00'):
+    return {'ibge': ibge, 'rodada': rodada,
+            'dias': [{'dia': f'2026-11-{24 + i}', 'p50_mm': v, 'p25_mm': 0, 'p75_mm': v} for i, v in enumerate(mm)]}
+
+
+# Sorriso: 2 municípios, seco até 25/11 e chuva forte em 26/11; Rondonópolis: chuva forte já em 25/11.
+ENSEMBLE = [ens('5107925', 1.0, 1.5, 12.0), ens('5107909', 0.5, 1.9, 9.0), ens('5107602', 1.0, 14.0, 3.0),
+            ens('9999999', 50.0, 50.0, 50.0)]  # sem região: fora
+
+
 def completo(**kw):
     """Banco com todas as fontes opcionais. O que vier em kw vai para falso() (PTAX e IMEA)."""
     obrigatorias = falso(**kw)
@@ -186,6 +196,14 @@ def completo(**kw):
             assert cab.get('Accept-Profile') == 'cotacoes'
             return json.dumps([{'slug': 'ureia', 'nome': 'Ureia', 'categoria': 'fertilizante', 'localidade': 'MT', 'valor': 3500.0,
                                 'unidade': 'R$/t', 'variacao_pct': 4.2, 'fonte': 'Conab', 'vigente_em': '2026-11-20'}]).encode()
+        if 'chuva_ensemble_municipio?' in url:
+            assert cab.get('Accept-Profile') == 'agromet'
+            return json.dumps(ENSEMBLE).encode()
+        if 'cidade_regiao?' in url:
+            assert cab.get('Accept-Profile') == 'cotacoes'
+            return json.dumps([{'ibge_code': '5107925', 'regiao_imediata_nome': 'Sorriso'},
+                               {'ibge_code': '5107909', 'regiao_imediata_nome': 'Sorriso'},
+                               {'ibge_code': '5107602', 'regiao_imediata_nome': 'Rondonópolis'}]).encode()
         if 'artigos?select=' in url:
             assert cab.get('Accept-Profile') == 'noticias'
             return json.dumps([
@@ -278,6 +296,30 @@ class FontesOpcionais(unittest.TestCase):
         self.assertEqual(list(inmet['avisos']), ['77'])  # o aviso 78 não cobre município de MT
         self.assertEqual((inmet['avisos']['77']['municipios_mt'], inmet['municipios_mt_com_aviso']), (2, 2))
         self.assertIn('apiprevmet3.inmet.gov.br', (self.pasta / 'fontes/inmet-avisos.consulta.txt').read_text())
+
+    def test_chuva_por_regiao_com_janela_e_primeiro_dia_forte(self):
+        self.coletar(completo())
+        c = self.lido('fontes/pulso-chuva.json')
+        self.assertEqual((c['rodada'], c['total_regioes'], c['total_municipios']), ('2026-11-24', 2, 3))
+        sorriso = c['regioes']['Sorriso']
+        self.assertEqual(sorriso['dias']['2026-11-26'], {'p50_mediana_mm': 10.5, 'municipios': 2,
+                                                          'municipios_ate_2mm': 0, 'municipios_10mm_ou_mais': 1})
+        self.assertEqual((sorriso['dias_janela'], sorriso['primeiro_dia_chuva_forte'], sorriso['soma_7d_mediana_mm']),
+                         (2, '2026-11-26', 13.0))
+        self.assertEqual(c['regioes']['Rondonópolis']['primeiro_dia_chuva_forte'], '2026-11-25')
+        self.assertEqual(c['regioes_por_primeiro_dia_chuva_forte'], {'2026-11-25': 1, '2026-11-26': 1})
+        self.assertEqual(c['regioes_sem_chuva_forte_na_semana'], 0)
+        self.assertIn('agromet.chuva_ensemble_municipio', (self.pasta / 'fontes/pulso-chuva.sql').read_text())
+        # Dia anterior ao do episódio não entra; rodada velha não vira previsão da semana.
+        r = coleta.resumir_chuva(ENSEMBLE, {'5107925': 'Sorriso'}, '2026-11-25')
+        self.assertEqual(list(r['regioes']['Sorriso']['dias']), ['2026-11-25', '2026-11-26'])
+        with self.assertRaisesRegex(coleta.SemFonte, 'velha'):
+            coleta.resumir_chuva(ENSEMBLE, {'5107925': 'Sorriso'}, '2026-11-28')
+        # Duas rodadas do mesmo município: vale a mais recente, em qualquer ordem de leitura.
+        velha = ens('5107925', 99.0, 99.0, 99.0, rodada='2026-11-23 00:00:00+00')
+        for linhas in ([velha, ENSEMBLE[0]], [ENSEMBLE[0], velha]):
+            r = coleta.resumir_chuva(linhas, {'5107925': 'Sorriso'}, '2026-11-24')
+            self.assertEqual(r['regioes']['Sorriso']['dias']['2026-11-24']['p50_mediana_mm'], 1.0)
 
     def test_noticias_limpam_fonte_url_commodities_e_regiao(self):
         def art(**kw):
