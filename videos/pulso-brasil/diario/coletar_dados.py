@@ -503,6 +503,9 @@ CHUVA_FORTE_MM = 10.0  # mediana do dia a partir disso: chuva que para a máquin
 CHUVA_IDADE_MAX = 2  # rodada do ensemble com mais de 2 dias não é previsão da semana
 
 
+DIAS_SEMANA = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")
+
+
 def mediana(valores):
     v = sorted(valores)
     meio = len(v) // 2
@@ -545,7 +548,9 @@ def resumir_chuva(ensemble, regioes, dia):
                          "dias_janela": sum(s["p50_mediana_mm"] < CHUVA_SECA_MM for s in serie.values()),
                          "primeiro_dia_chuva_forte": fortes[0] if fortes else None,
                          "soma_7d_mediana_mm": round(sum(s["p50_mediana_mm"] for s in serie.values()), 1)}
-    return {"rodada": rodada, "total_regioes": len(saida), "total_municipios": sum(r["municipios"] for r in saida.values()),
+    datas = sorted({d for r in saida.values() for d in r["dias"]})
+    return {"rodada": rodada, "dias_semana": {d: DIAS_SEMANA[dt.date.fromisoformat(d).weekday()] for d in datas},
+            "total_regioes": len(saida), "total_municipios": sum(r["municipios"] for r in saida.values()),
             "regioes_por_primeiro_dia_chuva_forte": dict(sorted(forte_por_dia.items())),
             "regioes_sem_chuva_forte_na_semana": sum(r["primeiro_dia_chuva_forte"] is None for r in saida.values()),
             "regioes": saida}
@@ -564,6 +569,8 @@ def coletar_chuva(ctx):
     dados = {"consulta_em": agora_utc(), "dia": ctx.dia,
              "origem": "Pulso do Campo, agromet.chuva_ensemble_municipio (previsão por ensemble, mediana p50 por município) "
                        "e cotacoes.cidade_regiao (região imediata do IBGE), só leitura por REST",
+             "modelo": "ECMWF IFS ENS 0,25°, 51 membros (ECMWF, CC BY 4.0)",
+             "modelo_url": "https://www.ecmwf.int/en/forecasts/datasets/open-data",
              "regra": f"por região e dia, a mediana do p50 dos municípios; janela = mediana abaixo de {CHUVA_SECA_MM:g} mm; "
                       f"chuva forte = mediana de {CHUVA_FORTE_MM:g} mm ou mais. É previsão, não certeza.",
              **resumo, "sql": sql}
