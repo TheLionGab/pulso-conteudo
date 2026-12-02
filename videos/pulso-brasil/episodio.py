@@ -165,13 +165,15 @@ def validar_forma(episodio):
     só aos 32 s: a pauta pedia, mas nada reprovava.
     """
     cenas = episodio["cenas"]
+    assunto = f"{episodio.get('pauta_id', '')} {episodio.get('tema', '')} {episodio.get('titulo', '')}"
     acoes = [i for i, c in enumerate(cenas) if c["tipo"] == "checklist_acao"]
-    if len(acoes) != 1 or acoes[0] >= ACAO_ATE:
+    if episodio["data"] >= RITMO_DESDE and MERCADO.search(assunto):
+        validar_ritmo(episodio)
+    elif len(acoes) != 1 or acoes[0] >= ACAO_ATE:
         raise ValueError(f"cenas: uma checklist_acao, na 2ª ou 3ª cena (DESIGN regra 4); posições: {[i + 1 for i in acoes]}")
     for c in cenas:
         if c["tipo"] in ("cards", "barras") and len(c.get("itens", [])) > ITENS_MAX:
             raise ValueError(f"cenas: {c['id']}: no máximo {ITENS_MAX} itens (DESIGN regra 5)")
-    assunto = f"{episodio.get('pauta_id', '')} {episodio.get('tema', '')} {episodio.get('titulo', '')}"
     if not MERCADO.search(assunto):
         for c in cenas:
             if FONTE_MERCADO.search(f"{c.get('fonte', '')} {c.get('titulo', '')}"):
@@ -181,6 +183,49 @@ def validar_forma(episodio):
     validar_semana(episodio)
     if episodio["data"] >= CAPA_DESDE:
         validar_capa(cenas[0])
+
+
+RITMO_DESDE = "2026-12-03"
+FALA_ABERTURA = 16  # palavras faladas na 1ª cena: ~5 s; em 02/12 eram ~25 e a capa ficou 9 s parada
+NUMEROS_POR_FALA = 2  # em 02/12 a cena do gráfico falou 4 cotações do dólar seguidas
+REAIS_ATE = 3  # a conta em reais aparece até a 3ª cena (~12 s), no lugar da dica genérica
+NUMERO_FALADO = re.compile(r"\*\{[^|}]*\|([^}]*)\}\*")
+DATA_FALADA = re.compile(r"(?<!\*)\{[^|}]*\|([^}]*)\}")
+
+
+def fala(texto):
+    """O que a voz diz no trecho do roteiro: o lado falado de *{exibe|fala}* e {data|fala}, sem [marcas]."""
+    return re.sub(r"\[[^\]]*\]", " ", DATA_FALADA.sub(r"\1", NUMERO_FALADO.sub(r"\1", texto)))
+
+
+def validar_ritmo(episodio):
+    """Episódio de preço (DESIGN regras 4 e 10): abre rápido, fala pouco número por cena e põe reais até 12 s.
+
+    O 02/12/2026 refeito (dólar × soja) abriu com 9 s na mesma tela, falou 4 cotações na cena do gráfico
+    e gastou a 2ª cena com "confira o câmbio do dia, a praça e o frete", que o produtor já sabe.
+    """
+    trechos = {}
+    for cena, texto, _ in episodio["roteiro"]:  # uma cena pode ter mais de um trecho, em bloco
+        trechos[cena] = f"{trechos.get(cena, '')} {texto}"
+    cenas = episodio["cenas"]
+    abertura = fala(trechos.get(cenas[0]["id"], "")).split()
+    if len(abertura) > FALA_ABERTURA:
+        raise ValueError(f"roteiro: {cenas[0]['id']}: abertura com {len(abertura)} palavras faladas;"
+                         f" até {FALA_ABERTURA} (~5 s), o resto vai para a cena seguinte (DESIGN regra 10)")
+    for cid, texto in trechos.items():
+        n = len(NUMERO_FALADO.findall(texto))
+        if n > NUMEROS_POR_FALA:
+            raise ValueError(f"roteiro: {cid}: {n} números falados; até {NUMEROS_POR_FALA} por cena (DESIGN regra 10)")
+    if any(c["tipo"] == "checklist_acao" for c in cenas):
+        raise ValueError("cenas: episódio de preço sem checklist_acao: dica genérica ('confira o câmbio do dia')"
+                         " não é cena; mostre a conta em reais (DESIGN regra 4)")
+    if not any("R$" in str(n) for c in cenas[:REAIS_ATE] for n in numeros_da_cena(c)):
+        raise ValueError(f"cenas: episódio de preço sem valor em R$ nas {REAIS_ATE} primeiras cenas;"
+                         " mostre quanto muda na saca, na arroba ou no lote (DESIGN regra 4)")
+
+
+def numeros_da_cena(cena):
+    return [cena.get("numero", "")] + [i.get("numero", "") for i in cena.get("itens", [])]
 
 
 CAPA_DESDE = "2026-12-03"
@@ -292,18 +337,26 @@ def conferir_derivados(dossie):
     erros = []
     for dv in dossie.get("derivados", []):
         try:
-            a, b = (ids[i] for i in dv["de"])
             f = dv["formula"].replace(" ", "")
-            if re.fullmatch(r"[^/]+/[^/]+-1", f):
-                calc = round((a / b - 1) * 100, 2)
-            elif re.fullmatch(r"[^/\-]+-[^/\-]+", f):
-                calc = round(a - b, 2)
-            elif re.fullmatch(r"[^/\-]+/[^/\-]+", f):
-                calc = round(a / b, 2)
-                ids[dv["id"]] = calc
-            else:
+            lote = re.fullmatch(r"[^*]+\*(100|1000|10000)", f)
+            if lote and len(dv["de"]) == 1:  # valor num lote do produtor (R$/sc × 1.000 sacas), igual ao G1
+                calc = round(ids[dv["de"][0]] * int(lote.group(1)), 2)
+            elif lote or "*" in f:
                 erros.append(f"derivado {dv.get('id', '?')}: fórmula não suportada: {dv['formula']}")
                 continue
+            else:
+                a, b = (ids[i] for i in dv["de"])
+                if re.fullmatch(r"[^/]+/[^/]+-1", f):
+                    calc = round((a / b - 1) * 100, 2)
+                elif re.fullmatch(r"[^/\-]+-[^/\-]+", f):
+                    calc = round(a - b, 2)
+                    ids[dv["id"]] = calc
+                elif re.fullmatch(r"[^/\-]+/[^/\-]+", f):
+                    calc = round(a / b, 2)
+                    ids[dv["id"]] = calc
+                else:
+                    erros.append(f"derivado {dv.get('id', '?')}: fórmula não suportada: {dv['formula']}")
+                    continue
         except (KeyError, TypeError, ValueError, ZeroDivisionError) as e:
             erros.append(f"derivado {dv.get('id', '?')}: {e!r}")
             continue
