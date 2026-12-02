@@ -92,6 +92,20 @@ Entradas (no fim deste texto): Dia, Pasta e Molde.
         Cepea, ..."); o número continua saindo de `json_campo` nas fontes de dado. Um episódio de câmbio
         ideal: quanto o dólar andou na semana (PTAX) + o que o portal diz que puxou + quanto isso muda a
         saca em reais (IMEA ou praça, conta em `derivados`).
+   - O que o Instagram do Pulso ensina (`Molde/MODELO-INSTAGRAM.md`, 19 Reels de 09/10 a 24/11): dinheiro que
+     se move vence. Os 4 Reels de dados mais vistos foram "O milho caiu. O boi subiu." (816), "O mesmo boi.
+     Duas moedas." (601), "Frete: o destino muda a conta" (R$ 500/t, 543) e "Crédito rural −42,71%" (496).
+     Clima sem número, aviso e regra de órgão ficaram entre 38 e 69. Dentro do grupo da vez:
+     - Prefira dois preços em direções opostas na mesma janela ("X caiu. Y subiu.", reais × dólar, milho × boi),
+       com os dois números: é o formato que mais rendeu.
+     - Fale sempre em reais na unidade do produtor (saca, arroba, tonelada, litro).
+     - Dólar que mexeu fura a roda: com PTAX variando 1% ou mais (em módulo) entre o último dado e o de 5
+       pregões antes (`bcb-ptax.json`), o assunto é câmbio, salvo se câmbio foi um dos 2 últimos episódios
+       (o `g_repeticao` reprova). A alta do dólar é o que o produtor mais quer saber.
+   - `titulo` da 1ª cena (capa e 1º quadro, que é o que o Instagram mostra no perfil): até 8 palavras, com verbo de
+     movimento ou contraste e o número ou a palavra que mexe ("O dólar subiu mais que a soja",
+     "O milho caiu. O boi subiu."). Nunca nome de órgão, nunca "boletim", nunca pergunta sem número
+     (o `episodio.py` reprova mais de 8 palavras e nome de órgão ou "boletim" na capa).
    - Releia os 5 últimos episódios de `Molde/historico.jsonl`. O assunto de nenhum deles se repete, nem com título,
      número ou palavras diferentes: o `pauta_id` é `<assunto>-<DDMM>` (ex.: `soja-pracas-mt-2511`) e o
      `<assunto>` não pode ser igual ao de um desses 5 (o `g_repeticao` reprova). Se a melhor pergunta do dia é um

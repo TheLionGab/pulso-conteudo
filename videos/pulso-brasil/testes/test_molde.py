@@ -204,6 +204,21 @@ class Molde(unittest.TestCase):
         tres = dict(cenas['pracas'], itens=cenas['pracas']['itens'] * 2)
         with self.assertRaisesRegex(ValueError, 'regra 5'):
             validar_forma(dict(bom, cenas=[cenas['intro'], cenas['acao'], tres, cenas['fecho']]))
+        # Capa do Reel (MODELO-INSTAGRAM.md): curta, com movimento, sem órgão nem "boletim".
+        capa = dict(bom, data='2026-12-03')
+        for titulo, certo in (('O dólar subiu mais que a soja', True), ('O milho caiu. O boi subiu.', True),
+                              ('O milho caiu 2,5%. O boi subiu 1,8%.', True), ('Dólar sobe 1,4% e soja cai R$ 1,40', True),
+                              ('Pré-plantio: diesel cai R$ 0,07 · MT', True),
+                              ('Aviso do INMET cobre 61 municípios', False), ('Boletim do dia', False),
+                              ('Soja de MT sobe 1,74% na semana e praças variam', False)):
+            with self.subTest(titulo=titulo):
+                ep = dict(capa, cenas=[dict(capa['cenas'][0], titulo=titulo), *capa['cenas'][1:]])
+                if certo:
+                    validar_forma(ep)
+                else:
+                    with self.assertRaisesRegex(ValueError, 'capa'):
+                        validar_forma(ep)
+        validar_forma(dict(bom, cenas=[dict(bom['cenas'][0], titulo='Boletim do dia'), *bom['cenas'][1:]]))  # antes de 03/12
         caminho = ROOT / 'episodio.py'
         with tempfile.TemporaryDirectory() as tmp:
             for data, codigo in (('2026-11-24', 0), ('2026-12-02', 1)):
