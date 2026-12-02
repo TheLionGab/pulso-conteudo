@@ -179,6 +179,28 @@ def validar_forma(episodio):
                                  " a âncora fica só no dossiê e na legenda (DESIGN regra 1)")
     validar_numeros_chave(episodio)
     validar_semana(episodio)
+    if episodio["data"] >= CAPA_DESDE:
+        validar_capa(cenas[0])
+
+
+CAPA_DESDE = "2026-12-03"
+CAPA_PALAVRAS = 8  # "O dólar subiu mais que a soja" (146 views) e "O milho caiu 2,5%. O boi subiu 1,8%."
+CAPA_PROIBIDO = re.compile(r"\b(boletim|IMEA|INMET|Conab|CONAB|Banco Central|ANP|INDEA|USDA|ECMWF)\b", re.I)
+
+
+def validar_capa(cena):
+    """O título da 1ª cena é a capa do Reel no perfil (MODELO-INSTAGRAM.md).
+
+    De 09/10 a 24/11, as capas curtas com movimento ou contraste tiveram 337 a 816 visualizações;
+    as de órgão, aviso ou boletim, 38 a 78.
+    """
+    titulo = cena.get("titulo", "")
+    # Palavra = trecho entre espaços com letra ou dígito ("2,5%." e "pré-plantio" contam 1; "R$" e "·" não contam).
+    palavras = [t for t in titulo.split() if re.search(r"\w", t) and t not in ("R$", "US$")]
+    if len(palavras) > CAPA_PALAVRAS:
+        raise ValueError(f"cenas: {cena['id']}: título da capa com mais de {CAPA_PALAVRAS} palavras: {titulo!r}")
+    if CAPA_PROIBIDO.search(titulo):
+        raise ValueError(f"cenas: {cena['id']}: capa sem nome de órgão nem 'boletim'; diga o que mexeu: {titulo!r}")
 
 
 def numeros_do_texto(texto):
