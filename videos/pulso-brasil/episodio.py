@@ -242,14 +242,19 @@ REAIS_EXIBIDOS = re.compile(r"R\$\s*(\d+(?:\.\d{3})*(?:,\d+)?)")
 DATA_EXIBIDA = re.compile(r"(?<![\d.,])(?:\d{4}/\d{2,4}|\d{1,2}/\d{1,2}(?:/\d{2,4})?)(?!\d|,\d)"  # 23/11, safra 2025/26
                           r"|(?<!\$)(?<!\$\s)\b20\d{2}\b(?![.,/]\d)"  # ano solto (não R$ 2050)
                           r"|\bdias?\s+\d{1,2}(?:\s*(?:,|e|a)\s+\d{1,2}(?![\d,]\d))*\b", re.I)  # dia 23, dias 23 e 24
-LOTE_EXIBIDO = {"100", "1.000", "10.000"}  # o tamanho do lote ("em 1.000 sacas") não é cotação
+NUMERO = r"\d+(?:\.\d{3})*(?:,\d+)?"
+# Fora de destaque, só conta o que tem cara de cotação: moeda, % ou casa decimal. Data ("23 de novembro",
+# "dia 1º", "maio/27", "de 23 a 27/11"), ano e tamanho de lote ("em 1.000 sacas") ficam de fora sem lista.
+COTACAO = re.compile(rf"(?:R|US)\$\s*{NUMERO}|\d+(?:\.\d{{3}})*,\d+%?|{NUMERO}\s*%")
 
 
 def numeros_falados(texto):
-    """Números da fala do trecho, com ou sem destaque (*5,45*, {5,45|…}, 5,45, 145,50–135,80 conta 2);
-    data ("dia 23", "23/11") e tamanho de lote não contam."""
-    exibido = DATA_EXIBIDA.sub(" ", " ".join(u["exibe"] for u in parse_validado(texto)))
-    return [n for n in re.findall(r"\d+(?:\.\d{3})*(?:,\d+)?", exibido) if n not in LOTE_EXIBIDO]
+    """Números do trecho que pesam no ouvido: todo número em destaque (*5,45*, *{R$ 9,70|…}*) e, fora dele,
+    os com moeda, % ou casa decimal (5,60; 145,50–135,80 conta 2). Data, ano e lote não contam."""
+    unidades = parse_validado(texto)
+    destaque = DATA_EXIBIDA.sub(" ", " ".join(u["exibe"] for u in unidades if u["hl"]))
+    solto = DATA_EXIBIDA.sub(" ", " ".join(u["exibe"] for u in unidades if not u["hl"]))
+    return re.findall(NUMERO, destaque) + COTACAO.findall(solto)
 
 
 def numeros_da_cena(cena):

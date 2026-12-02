@@ -316,6 +316,10 @@ class Molde(unittest.TestCase):
                          ('Safra 2025/26, de 2026: *{R$ 9,70|nove e setenta}* e *{R$ 8,00|oito reais}*.', None),
                          ('Nos dias 23 e 24, *{R$ 9,70|nove e setenta}* e *{R$ 8,00|oito reais}*.', None),
                          ('No dia 23 a 5,45, *{R$ 9,70|nove e setenta}* e *{R$ 2050|dois mil e cinquenta}*.', 3),
+                         # 6º crítico: "23 de novembro", "dia 1º", "maio/27" e "de 23 a 27/11" são data.
+                         ('Em 23 de novembro, desde o dia 1º, *{R$ 9,70|nove e setenta}* e *{R$ 8,00|oito reais}*.', None),
+                         ('Contrato de maio/27, de 23 a 27/11: *{US$ 11,50|onze e cinquenta}* e *{R$ 60|sessenta}*.', None),
+                         ('Em 2000 sacas, 100% do lote: *{R$ 9,70|nove e setenta}* e *{R$ 8,00|oito reais}*.', 3),
                          ('Rondonópolis e Querência: 145,50–135,80, e a média *{R$ 140|cento e quarenta}*.', 3)):
             with self.subTest(fala_):
                 ep = dict(bom, roteiro=[curto, ['pracas', fala_, 0.15], trechos['conta'], trechos['fecho']])
