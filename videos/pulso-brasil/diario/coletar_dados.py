@@ -44,6 +44,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
 import xml.etree.ElementTree as ET
+import zlib
 
 URL_PADRAO = "https://jgsmgvplwhisapvuqcji.supabase.co"
 PTAX = ("https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/"
@@ -592,8 +593,11 @@ FEEDS_PORTAIS = (
     ("Canal Rural Pecuária", "https://www.canalrural.com.br/pecuaria/feed/"),
     ("Canal Rural Economia", "https://www.canalrural.com.br/economia/feed/"),
     ("Agência Brasil Economia", "https://agenciabrasil.ebc.com.br/rss/economia/feed.xml"),
+    # Boi, soja Cepea/Paranaguá, China e câmbio com o "por quê" no subtítulo; responde em gzip mesmo sem pedir.
+    ("Globo Rural", "https://globorural.globo.com/rss/globorural/"),
 )
-# Notícias Agrícolas, Agrolink, Cepea, Money Times e Conab não têm feed público que abra (404/403 em 02/12/2026).
+# Notícias Agrícolas, Agrolink, Cepea, Money Times, Portal DBO e Conab não têm feed público que abra
+# (404/403 em 02/12/2026); InfoMoney e Cultivar respondem 200 sem itens.
 PORTAIS_DIAS = 3  # itens publicados até 3 dias antes do Dia
 PORTAIS_POR_FEED = 8
 PORTAIS_RESUMO_MAX = 600
@@ -627,6 +631,9 @@ def _data_item(valor):
 
 def _itens_feed(corpo):
     """(título, resumo, link, data) de RSS 2.0 ou Atom, sem DTD nem entidade externa."""
+    if corpo[:2] == b"\x1f\x8b":  # gzip sem Content-Encoding pedido (Globo Rural); teto antes de abrir tudo
+        d = zlib.decompressobj(16 + zlib.MAX_WBITS)
+        corpo = d.decompress(corpo, PORTAIS_BYTES_MAX + 1)
     if len(corpo) > PORTAIS_BYTES_MAX or b"<!DOCTYPE" in corpo[:2000].upper() or b"<!ENTITY" in corpo:
         raise SemFonte("feed fora do formato")
     raiz = ET.fromstring(corpo)
