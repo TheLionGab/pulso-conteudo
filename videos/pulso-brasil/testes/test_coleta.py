@@ -157,6 +157,17 @@ ENSEMBLE = [ens('5107925', 1.0, 1.5, 12.0), ens('5107909', 0.5, 1.9, 9.0), ens('
             ens('9999999', 50.0, 50.0, 50.0)]  # sem região: fora
 
 
+FEED_TESTE = 'https://feed.test/rss'
+RSS_TESTE = '''<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Portal</title>
+<item><title>D&#243;lar cai 1,2% com fluxo externo</title><link>https://feed.test/dolar</link>
+<description><![CDATA[<p>O dólar recuou porque o "fluxo" estrangeiro voltou \\ diz analista.</p>]]></description>
+<pubDate>Mon, 24 Nov 2026 12:00:00 -0300</pubDate></item>
+<item><title>Velha</title><link>https://feed.test/velha</link><pubDate>Mon, 10 Nov 2026 12:00:00 -0300</pubDate></item>
+<item><title>Link de outro site</title><link>https://outro.test/x</link><pubDate>Mon, 24 Nov 2026 12:00:00 -0300</pubDate></item>
+<item><title>Sem https</title><link>http://feed.test/y</link><pubDate>Mon, 24 Nov 2026 12:00:00 -0300</pubDate></item>
+</channel></rss>'''.encode()
+
+
 def completo(**kw):
     """Banco com todas as fontes opcionais. O que vier em kw vai para falso() (PTAX e IMEA)."""
     obrigatorias = falso(**kw)
@@ -204,6 +215,8 @@ def completo(**kw):
             return json.dumps([{'ibge_code': '5107925', 'regiao_imediata_nome': 'Sorriso'},
                                {'ibge_code': '5107909', 'regiao_imediata_nome': 'Sorriso'},
                                {'ibge_code': '5107602', 'regiao_imediata_nome': 'Rondonópolis'}]).encode()
+        if url == FEED_TESTE:
+            return RSS_TESTE
         if 'artigos?select=' in url:
             assert cab.get('Accept-Profile') == 'noticias'
             return json.dumps([
@@ -221,7 +234,7 @@ def so_obrigatorias(**kw):
     obrigatorias = falso(**kw)
 
     def baixar(url, cabecalhos=None, **resto):
-        if 'apiprevmet3.inmet.gov.br' in url:
+        if 'apiprevmet3.inmet.gov.br' in url or url == FEED_TESTE:
             raise URLError('sem rede')
         if 'mercado_quotes?select=data_publicacao&papel=in.' in url or 'v_insumos_precos_vigentes' in url:
             raise RuntimeError(f"{url.split('?')[0]}: HTTP 404 relation does not exist")
@@ -240,10 +253,33 @@ class FontesOpcionais(unittest.TestCase):
         env = mock.patch.dict('os.environ', {'SUPABASE_SERVICE_ROLE_KEY': 'chave-falsa'})
         env.start()
         self.addCleanup(env.stop)
+        feeds = mock.patch.object(coleta, 'FEEDS_PORTAIS', (('Portal Teste', FEED_TESTE),))
+        feeds.start()
+        self.addCleanup(feeds.stop)
 
     def coletar(self, banco, dia='2026-11-24'):
         with mock.patch.object(coleta, 'baixar', banco):
             return coleta.main([str(self.pasta), dia, '--trava', str(self.trava)])
+
+    def test_portais_so_itens_recentes_do_proprio_host_com_texto_citavel(self):
+        self.assertEqual(self.coletar(completo()), 0)
+        p = self.lido('fontes/portais-agro.json')
+        self.assertEqual([i['url'] for i in p['itens']], ['https://feed.test/dolar'])
+        item = p['itens'][0]
+        self.assertEqual(item['titulo'], 'Dólar cai 1,2% com fluxo externo')
+        self.assertEqual(item['resumo'], "O dólar recuou porque o 'fluxo' estrangeiro voltou diz analista.")
+        self.assertEqual(item['publicado_em'], '2026-11-24')
+        self.assertEqual(p['estado_por_feed'], {'Portal Teste': '1 itens'})
+        # O trecho do resumo aparece literal no arquivo gravado (é o que o G1 procura no snapshot).
+        self.assertIn("o 'fluxo' estrangeiro voltou", (self.pasta / 'fontes/portais-agro.json').read_text())
+
+    def test_portais_recusa_feed_com_doctype(self):
+        def com_dtd(url, cabecalhos=None, **resto):
+            if url == FEED_TESTE:
+                return b'<?xml version="1.0"?><!DOCTYPE r [<!ENTITY a "x">]><rss><channel></channel></rss>'
+            return completo()(url, cabecalhos, **resto)
+        self.assertEqual(self.coletar(com_dtd), 0)
+        self.assertFalse((self.pasta / 'fontes/portais-agro.json').exists())
 
     def conferir(self):
         return coleta.main(['--conferir', str(self.pasta), '--trava', str(self.trava)])
