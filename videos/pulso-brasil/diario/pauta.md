@@ -148,16 +148,25 @@ Entradas (no fim deste texto): Dia, Pasta e Molde.
    - Gancho: a 1ª frase abre pelo número. O 1º `*{…}*` vem até a 5ª palavra
      ("O dólar subiu *{4,2%|…}* em uma semana."), e a cena 1 (`gancho_numero`) mostra
      esse número. O `episodio.py` reprova se não vier.
-   - Forma do vídeo (`Molde/DESIGN.md`, regras 1 a 5; vale acima da ordem de cenas do exemplo; o
-     `episodio.py` reprova a, d e e, inclusive cena com IMEA/PTAX/Banco Central fora de episódio de mercado):
+   - Forma do vídeo (`Molde/DESIGN.md`, regras 1 a 5 e 10; vale acima da ordem de cenas do exemplo; o
+     `episodio.py` reprova a, d, e e g, inclusive cena com IMEA/PTAX/Banco Central fora de episódio de mercado):
      a) Um assunto só. Mercado (soja, milho, PTAX) só aparece quando é o fato do dia.
      b) Um número manda: o do gancho é o mesmo das cenas e da fala. Número derivado (hoje e amanhã,
         parte do total) aparece como parte dele ("23 dos 61"), nunca como outro total solto.
      c) Consequência primeiro: o gancho diz o que muda para o produtor ("61 municípios de MT com
         tempestade na quarta: dá para pulverizar?"), não o que o órgão fez ("o INMET emitiu").
-     d) O que fazer até 12 s: a cena `checklist_acao` é a 2ª ou a 3ª cena, não a penúltima.
+     d) O que muda no bolso até 12 s. Em episódio de preço (dólar, soja, milho, algodão, boi, praça), sem
+        `checklist_acao`: "confira o câmbio do dia, a praça e o frete" o produtor já sabe. Uma das 3 primeiras
+        cenas mostra o valor em R$: na unidade dele (saca, arroba) ou num lote, com derivado `X * 1000`
+        (só 100, 1000 ou 10000; `de` com um id): "R$ 9,25 por saca entre Rondonópolis e Querência são
+        *{R$ 9.250|nove mil duzentos e cinquenta reais}* em mil sacas". O mesmo vale para o dólar: quanto a
+        saca rendeu a mais ou a menos em reais. Fora de preço (clima, aviso), a `checklist_acao` é a 2ª ou a
+        3ª cena e diz onde conferir (a previsão do município no app), não um conselho.
      e) No máximo 2 itens em `cards` e em `barras`; um número grande por item.
      f) `fonte` da cena: fonte e data numa linha curta (até ~45 caracteres), ex.: "INMET · avisos de 01/12".
+     g) Ritmo (episódio de preço, DESIGN regra 10): a fala da 1ª cena tem até 16 palavras faladas (~5 s): o
+        gancho com o número e nada mais; o contraste vai para a cena 2. Cada cena (somando os trechos dela)
+        fala no máximo 2 `*{…}*`; no gráfico, fale o começo e o fim, e o pico fica só na tela.
    - Gráfico `serie_linha`: todos os pontos da série, em ordem de data.
    - Barras são medida, não enfeite. `percentual` só quando o número é parte de um todo
      (90,8% da área): o `percentual` é o próprio número. Para comparar variações
@@ -196,7 +205,7 @@ Entradas (no fim deste texto): Dia, Pasta e Molde.
 
 5. Confira antes de sair: `python3 Molde/episodio.py <Pasta>/episodio.json` aprovado (ele também refaz
    cada derivado do `dossie.json` arredondando em 2 casas, como o G1, arredonde, nunca trunque; e roda o
-   gate do Pro, o dia da semana das datas e os `numeros_chave`). Derivado só aceita `A/B-1`, `A-B` e `A/B`:
+   gate do Pro, o dia da semana das datas e os `numeros_chave`). Derivado só aceita `A/B-1`, `A-B`, `A/B` e o lote `A * 1000` (100, 1000 ou 10000):
    soma não existe; use o número que já está na fonte.
    Não rode `--travar` nem escreva `fontes_sha256` no dossiê (nem vazio, nem copiado do exemplo): o agendador
    trava depois de você.
