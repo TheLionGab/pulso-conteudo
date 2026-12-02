@@ -230,10 +230,11 @@ def validar_ritmo(episodio):
     if not reais:
         raise ValueError(f"cenas: episódio de preço sem valor em R$ nas {REAIS_ATE} primeiras cenas;"
                          " mostre quanto muda na saca, na arroba ou no lote (DESIGN regra 4)")
-    # O G1 prova cada numeros_chave contra o dossiê: o valor em R$ só vale provado (linha ou derivado).
-    if not any(aparece(i["numero"], reais) for i in episodio["numeros_chave"]):
-        raise ValueError("numeros_chave: o valor em R$ das 3 primeiras cenas entra em numeros_chave, para o G1"
-                         " conferir contra o dossiê (linha ou derivado, ex.: lote X * 1000)")
+    # O G1 prova cada numeros_chave contra o dossiê: todo valor em R$ dessas cenas só vale provado (linha ou derivado).
+    for valor in sorted(reais):
+        if not any(aparece(i["numero"], {valor}) for i in episodio["numeros_chave"]):
+            raise ValueError(f"numeros_chave: o valor em R$ {valor[0]:g} das 3 primeiras cenas entra em numeros_chave,"
+                             " para o G1 conferir contra o dossiê (linha ou derivado, ex.: lote X * 1000)")
 
 
 DATA_EXIBIDA = re.compile(r"(?:dia\s+)?\d{1,2}/\d{1,2}(?:/\d{2,4})?|dia\s+\d{1,2}", re.I)
