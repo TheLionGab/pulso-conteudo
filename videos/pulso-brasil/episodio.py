@@ -156,6 +156,8 @@ ACAO_ATE = 3  # DESIGN.md regra 4: a cena de ação vem até a 3ª cena (~12 s)
 ITENS_MAX = 2  # regra 5: no máximo 2 cards (ou barras) por cena
 MERCADO = re.compile(r"soja|milho|d[oó]lar|ptax|c[aâ]mbio|pra[cç]a|imea|algod|boi", re.I)
 FONTE_MERCADO = re.compile(r"IMEA|PTAX|Banco Central")
+FONTE_PRECO = re.compile(r"IMEA|PTAX|Banco Central|CEPEA|Cepea|\bB3\b")
+MOEDA = re.compile(r"(?:R|US)\$")
 
 
 def validar_forma(episodio):
@@ -165,13 +167,19 @@ def validar_forma(episodio):
     só aos 32 s: a pauta pedia, mas nada reprovava.
     """
     cenas = episodio["cenas"]
+    assunto = f"{episodio.get('pauta_id', '')} {episodio.get('tema', '')} {episodio.get('titulo', '')}"
     acoes = [i for i, c in enumerate(cenas) if c["tipo"] == "checklist_acao"]
-    if len(acoes) != 1 or acoes[0] >= ACAO_ATE:
+    # Preço: assunto de mercado, cena com fonte de cotação e valor em moeda na tela ("Chuva no plantio da soja",
+    # só com INMET, é clima; "Plantio da soja chega a 45%", com IMEA e sem R$, é safra).
+    if (episodio["data"] >= RITMO_DESDE and MERCADO.search(assunto)
+            and any(FONTE_PRECO.search(c.get("fonte", "")) for c in cenas)
+            and any(MOEDA.search(t) for t in textos(cenas))):
+        validar_ritmo(episodio)
+    elif len(acoes) != 1 or acoes[0] >= ACAO_ATE:
         raise ValueError(f"cenas: uma checklist_acao, na 2ª ou 3ª cena (DESIGN regra 4); posições: {[i + 1 for i in acoes]}")
     for c in cenas:
         if c["tipo"] in ("cards", "barras") and len(c.get("itens", [])) > ITENS_MAX:
             raise ValueError(f"cenas: {c['id']}: no máximo {ITENS_MAX} itens (DESIGN regra 5)")
-    assunto = f"{episodio.get('pauta_id', '')} {episodio.get('tema', '')} {episodio.get('titulo', '')}"
     if not MERCADO.search(assunto):
         for c in cenas:
             if FONTE_MERCADO.search(f"{c.get('fonte', '')} {c.get('titulo', '')}"):
@@ -181,6 +189,76 @@ def validar_forma(episodio):
     validar_semana(episodio)
     if episodio["data"] >= CAPA_DESDE:
         validar_capa(cenas[0])
+
+
+RITMO_DESDE = "2026-12-03"
+FALA_ABERTURA = 16  # palavras faladas na 1ª cena: ~5 s; em 02/12 eram ~25 e a capa ficou 9 s parada
+NUMEROS_POR_FALA = 2  # em 02/12 a cena do gráfico falou 4 cotações do dólar seguidas
+REAIS_ATE = 3  # a conta em reais aparece até a 3ª cena (~12 s), no lugar da dica genérica
+NUMERO_FALADO = re.compile(r"\*\{[^|}]*\|([^}]*)\}\*")
+DATA_FALADA = re.compile(r"(?<!\*)\{[^|}]*\|([^}]*)\}")
+
+
+def fala(texto):
+    """O que a voz diz no trecho do roteiro: o lado falado de *{exibe|fala}* e {data|fala}, sem [marcas]."""
+    return re.sub(r"\[[^\]]*\]", " ", DATA_FALADA.sub(r"\1", NUMERO_FALADO.sub(r"\1", texto)))
+
+
+def validar_ritmo(episodio):
+    """Episódio de preço (DESIGN regras 4 e 10): abre rápido, fala pouco número por cena e põe reais até 12 s.
+
+    O 02/12/2026 refeito (dólar × soja) abriu com 9 s na mesma tela, falou 4 cotações na cena do gráfico
+    e gastou a 2ª cena com "confira o câmbio do dia, a praça e o frete", que o produtor já sabe.
+    """
+    trechos = {}
+    for cena, texto, _ in episodio["roteiro"]:  # uma cena pode ter mais de um trecho, em bloco
+        trechos[cena] = f"{trechos.get(cena, '')} {texto}"
+    cenas = episodio["cenas"]
+    abertura = fala(trechos.get(cenas[0]["id"], "")).split()
+    if len(abertura) > FALA_ABERTURA:
+        raise ValueError(f"roteiro: {cenas[0]['id']}: abertura com {len(abertura)} palavras faladas;"
+                         f" até {FALA_ABERTURA} (~5 s), o resto vai para a cena seguinte (DESIGN regra 10)")
+    for cid, texto in trechos.items():
+        n = len(numeros_falados(texto))
+        if n > NUMEROS_POR_FALA:
+            raise ValueError(f"roteiro: {cid}: {n} números falados; até {NUMEROS_POR_FALA} por cena (DESIGN regra 10)")
+    if any(c["tipo"] == "checklist_acao" for c in cenas):
+        raise ValueError("cenas: episódio de preço sem checklist_acao: dica genérica ('confira o câmbio do dia')"
+                         " não é cena; mostre a conta em reais (DESIGN regra 4)")
+    if not any("R$" in str(n) for c in cenas[:REAIS_ATE] for n in numeros_da_cena(c)):
+        raise ValueError(f"cenas: episódio de preço sem valor em R$ nas {REAIS_ATE} primeiras cenas;"
+                         " mostre quanto muda na saca, na arroba ou no lote (DESIGN regra 4)")
+    # O G1 prova cada numeros_chave contra o dossiê: todo valor em R$ dessas cenas (número, título, apoio, rótulo)
+    # só vale provado (linha ou derivado).
+    reais = {(float(n.replace(".", "").replace(",", ".")), len(n.partition(",")[2]))
+             for t in textos(cenas[:REAIS_ATE]) for n in REAIS_EXIBIDOS.findall(t)}
+    for valor in sorted(reais):
+        if not any(aparece(i["numero"], {valor}) for i in episodio["numeros_chave"]):
+            raise ValueError(f"numeros_chave: o valor em R$ {valor[0]:g} das 3 primeiras cenas entra em numeros_chave,"
+                             " para o G1 conferir contra o dossiê (linha ou derivado, ex.: lote X * 1000)")
+
+
+REAIS_EXIBIDOS = re.compile(r"R\$\s*(\d+(?:\.\d{3})*(?:,\d+)?)")
+DATA_EXIBIDA = re.compile(r"(?<![\d.,])(?:\d{4}/\d{2,4}|\d{1,2}/\d{1,2}(?:/\d{2,4})?)(?!\d|,\d)"  # 23/11, safra 2025/26
+                          r"|(?<!\$)(?<!\$\s)\b20\d{2}\b(?![.,/]\d)"  # ano solto (não R$ 2050)
+                          r"|\bdias?\s+\d{1,2}(?:\s*(?:,|e|a)\s+\d{1,2}(?![\d,]\d))*\b", re.I)  # dia 23, dias 23 e 24
+NUMERO = r"\d+(?:\.\d{3})*(?:,\d+)?"
+# Fora de destaque, só conta o que tem cara de cotação: moeda, % ou casa decimal. Data ("23 de novembro",
+# "dia 1º", "maio/27", "de 23 a 27/11"), ano e tamanho de lote ("em 1.000 sacas") ficam de fora sem lista.
+COTACAO = re.compile(rf"(?:R|US)\$\s*{NUMERO}|\d+(?:\.\d{{3}})*,\d+%?|{NUMERO}\s*%")
+
+
+def numeros_falados(texto):
+    """Números do trecho que pesam no ouvido: todo número em destaque (*5,45*, *{R$ 9,70|…}*) e, fora dele,
+    os com moeda, % ou casa decimal (5,60; 145,50–135,80 conta 2). Data, ano e lote não contam."""
+    unidades = parse_validado(texto)
+    destaque = DATA_EXIBIDA.sub(" ", " ".join(u["exibe"] for u in unidades if u["hl"]))
+    solto = DATA_EXIBIDA.sub(" ", " ".join(u["exibe"] for u in unidades if not u["hl"]))
+    return re.findall(NUMERO, destaque) + COTACAO.findall(solto)
+
+
+def numeros_da_cena(cena):
+    return [cena.get("numero", "")] + [i.get("numero", "") for i in cena.get("itens", [])]
 
 
 CAPA_DESDE = "2026-12-03"
@@ -292,18 +370,26 @@ def conferir_derivados(dossie):
     erros = []
     for dv in dossie.get("derivados", []):
         try:
-            a, b = (ids[i] for i in dv["de"])
             f = dv["formula"].replace(" ", "")
-            if re.fullmatch(r"[^/]+/[^/]+-1", f):
-                calc = round((a / b - 1) * 100, 2)
-            elif re.fullmatch(r"[^/\-]+-[^/\-]+", f):
-                calc = round(a - b, 2)
-            elif re.fullmatch(r"[^/\-]+/[^/\-]+", f):
-                calc = round(a / b, 2)
-                ids[dv["id"]] = calc
-            else:
+            lote = re.fullmatch(r"[^*]+\*(100|1000|10000)", f)
+            if lote and len(dv["de"]) == 1:  # valor num lote do produtor (R$/sc × 1.000 sacas), igual ao G1
+                calc = round(ids[dv["de"][0]] * int(lote.group(1)), 2)
+            elif lote or "*" in f:
                 erros.append(f"derivado {dv.get('id', '?')}: fórmula não suportada: {dv['formula']}")
                 continue
+            else:
+                a, b = (ids[i] for i in dv["de"])
+                if re.fullmatch(r"[^/]+/[^/]+-1", f):
+                    calc = round((a / b - 1) * 100, 2)
+                elif re.fullmatch(r"[^/\-]+-[^/\-]+", f):
+                    calc = round(a - b, 2)
+                    ids[dv["id"]] = calc
+                elif re.fullmatch(r"[^/\-]+/[^/\-]+", f):
+                    calc = round(a / b, 2)
+                    ids[dv["id"]] = calc
+                else:
+                    erros.append(f"derivado {dv.get('id', '?')}: fórmula não suportada: {dv['formula']}")
+                    continue
         except (KeyError, TypeError, ValueError, ZeroDivisionError) as e:
             erros.append(f"derivado {dv.get('id', '?')}: {e!r}")
             continue
