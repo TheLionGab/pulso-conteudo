@@ -27,6 +27,35 @@ def familia(pauta_id):
     return re.sub(r"-(?:\d{4}|\d{2}-\d{2})$", "", normalizar(str(pauta_id or "")).replace(" ", "-"))
 
 
+ULTIMOS_GRUPO = 2  # o grupo (clima, câmbio, boi...) dos 2 últimos episódios não volta no dia seguinte
+
+# Grupo editorial pela palavra que aparece primeiro no pauta_id (depois no tema). Em 02/12/2026 o episódio
+# "chuva-janela-aplicacao-mt" passou porque o slug era diferente do "tempestade-inmet-mt" de 01/12: era chuva
+# dois dias seguidos. A ordem da lista não importa; vale a palavra mais à esquerda.
+GRUPOS = {
+    "enso": r"el nino|la nina|enso|pacifico",
+    "clima": r"chuva|tempestade|inmet|janela|pulveriz|clima|seca|geada|calor|estiagem|veranico",
+    "cambio": r"dolar|ptax|cambio",
+    "boi": r"boi|arroba|pecuaria|bezerro|reposicao|gado",
+    "algodao": r"algodao|pluma",
+    "milho": r"milho|etanol de milho|ddg",
+    "soja": r"soja",
+    "insumo": r"insumo|adubo|fertiliz|ureia|potassio|cloreto|map |defensivo|semente",
+    "frete": r"frete|diesel|combustivel|logistica|porto",
+    "gestao": r"custo|margem|gestao|operacao|caixa|credito|juros|seguro|plano safra|endividamento",
+}
+
+
+def grupo(publicado):
+    """Grupo editorial do episódio (ou None): o da palavra-chave mais à esquerda no pauta_id, senão no tema."""
+    for campo in ("pauta_id", "tema"):
+        texto = " " + normalizar(str(publicado.get(campo) or "").replace("-", " ")) + " "
+        achados = [(m.start(), nome) for nome, padrao in GRUPOS.items() for m in [re.search(padrao, texto)] if m]
+        if achados:
+            return min(achados)[1]
+    return None
+
+
 def checar(episodio, publicados):
     data = date.fromisoformat(episodio["data"])
     publicados = list(publicados)
@@ -44,6 +73,13 @@ def checar(episodio, publicados):
                 raise ValueError(f"g_repeticao: {campo} já publicado em {publicado['data']}")
         if chaves(episodio) & chaves(publicado):
             raise ValueError(f"g_repeticao: mesmo número, fonte e data de {publicado['data']}")
+    meu_grupo = grupo(episodio)
+    for publicado in recentes[:ULTIMOS_GRUPO]:
+        if (data - date.fromisoformat(publicado["data"])).days > ULTIMOS_GRUPO:
+            continue  # buraco no calendário: episódio de mais de 2 dias atrás não conta como "ontem"
+        if meu_grupo and meu_grupo == grupo(publicado):
+            raise ValueError(f"g_repeticao: grupo {meu_grupo!r} já saiu em {publicado['data']} "
+                             f"(um dos últimos {ULTIMOS_GRUPO} episódios): escolha outro assunto")
 
 
 if __name__ == "__main__":
