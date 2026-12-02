@@ -312,6 +312,10 @@ class Molde(unittest.TestCase):
         # 4º crítico: data seguida de vírgula ("Em 23/11,") também não conta.
         for fala_, n in (('No dia 23, *{R$ 9,70|nove e setenta}* e *{R$ 8,00|oito reais}*.', None),
                          ('Em 23/11, *{R$ 9,70|nove e setenta}* e *{R$ 8,00|oito reais}*.', None),
+                         # 5º crítico: safra "2025/26", ano solto e "dias 23 e 24" são data.
+                         ('Safra 2025/26, de 2026: *{R$ 9,70|nove e setenta}* e *{R$ 8,00|oito reais}*.', None),
+                         ('Nos dias 23 e 24, *{R$ 9,70|nove e setenta}* e *{R$ 8,00|oito reais}*.', None),
+                         ('No dia 23 a 5,45, *{R$ 9,70|nove e setenta}* e *{R$ 2050|dois mil e cinquenta}*.', 3),
                          ('Rondonópolis e Querência: 145,50–135,80, e a média *{R$ 140|cento e quarenta}*.', 3)):
             with self.subTest(fala_):
                 ep = dict(bom, roteiro=[curto, ['pracas', fala_, 0.15], trechos['conta'], trechos['fecho']])

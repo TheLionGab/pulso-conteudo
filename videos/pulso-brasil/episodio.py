@@ -239,7 +239,9 @@ def validar_ritmo(episodio):
 
 
 REAIS_EXIBIDOS = re.compile(r"R\$\s*(\d+(?:\.\d{3})*(?:,\d+)?)")
-DATA_EXIBIDA = re.compile(r"(?<![\d.,])\d{1,2}/\d{1,2}(?:/\d{2,4})?(?!\d|,\d)|\bdia\s+\d{1,2}\b", re.I)
+DATA_EXIBIDA = re.compile(r"(?<![\d.,])(?:\d{4}/\d{2,4}|\d{1,2}/\d{1,2}(?:/\d{2,4})?)(?!\d|,\d)"  # 23/11, safra 2025/26
+                          r"|(?<!\$)(?<!\$\s)\b20\d{2}\b(?![.,/]\d)"  # ano solto (não R$ 2050)
+                          r"|\bdias?\s+\d{1,2}(?:\s*(?:,|e|a)\s+\d{1,2}(?![\d,]\d))*\b", re.I)  # dia 23, dias 23 e 24
 LOTE_EXIBIDO = {"100", "1.000", "10.000"}  # o tamanho do lote ("em 1.000 sacas") não é cotação
 
 
