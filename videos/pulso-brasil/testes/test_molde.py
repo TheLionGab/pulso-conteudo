@@ -103,6 +103,15 @@ class Molde(unittest.TestCase):
             checar_repeticao(dict(hoje, pauta_id='soja-safra-nova-b3-0212', tema='Soja na colheita'), [soja])
         # El Niño não é o mesmo grupo da chuva da semana.
         self.assertIsNone(checar_repeticao(dict(hoje, pauta_id='el-nino-verao-0212', tema='El Niño e o verão'), [ontem]))
+        # Palavra inteira: "extensao" não é ENSO, "agregado" não é gado, "custodia" não é custo; plural conta.
+        for falso_grupo in ('extensao-rural-mt-0112', 'valor-agregado-mt-0112', 'custodia-graos-0112'):
+            with self.subTest(falso_grupo=falso_grupo):
+                velho = dict(data='2026-12-01', pauta_id=falso_grupo, tema='Outro', titulo='Outro')
+                self.assertIsNone(checar_repeticao(dict(hoje, pauta_id='el-nino-verao-0212', tema='El Niño'), [velho]))
+                self.assertIsNone(checar_repeticao(dict(hoje, pauta_id='boi-arroba-0212', tema='Boi'), [velho]))
+                self.assertIsNone(checar_repeticao(dict(hoje, pauta_id='custo-hectare-0212', tema='Custo'), [velho]))
+        with self.assertRaisesRegex(ValueError, "grupo 'clima'"):
+            checar_repeticao(dict(hoje, pauta_id='chuvas-semana-0212'), [ontem])
 
     def test_hash(self):
         with tempfile.TemporaryDirectory() as tmp:
