@@ -20,6 +20,8 @@ vazia ou com erro, a fonte é pulada e a coleta segue; só PTAX e IMEA derrubam 
   inmet-avisos.json/.consulta.txt  avisos ativos do INMET com município de MT (API pública do INMET).
   pulso-chuva.json/.sql        previsão de chuva dos 7 dias (agromet.chuva_ensemble_municipio) por região imediata
                                do IBGE: mediana por dia, dias de janela e 1º dia de chuva forte.
+  portais-agro.json/.consulta.txt  título, resumo e link dos últimos 3 dias nos feeds RSS públicos de portais do agro
+                               (lista fixa em FEEDS_PORTAIS): o "por quê" que o portal atribui, citado como afirmação.
 E a trava (--trava, FORA da pasta do dia, onde o modelo não escreve): sha256 dos arquivos obrigatórios e dos
 opcionais que foram gravados. O --conferir reprova se algum mudou ou sumiu, ou se fontes/ ganhou qualquer
 arquivo (nem link simbólico).
@@ -29,7 +31,9 @@ Ambiente: SUPABASE_SERVICE_ROLE_KEY (obrigatória; nunca impressa nem gravada) e
 Saída: 0 coletou; 3 sem dado novo para episódio (grava sem-episodio.txt com o motivo); 1 erro.
 """
 import datetime as dt
+import email.utils
 import hashlib
+import html
 import json
 import os
 import re
@@ -37,8 +41,9 @@ import sys
 import time
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
+import xml.etree.ElementTree as ET
 
 URL_PADRAO = "https://jgsmgvplwhisapvuqcji.supabase.co"
 PTAX = ("https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/"
@@ -54,6 +59,7 @@ OPCIONAIS = {
     "noticias": ("fontes/pulso-noticias.json", "fontes/pulso-noticias.sql"),
     "inmet": ("fontes/inmet-avisos.json", "fontes/inmet-avisos.consulta.txt"),
     "chuva": ("fontes/pulso-chuva.json", "fontes/pulso-chuva.sql"),
+    "portais": ("fontes/portais-agro.json", "fontes/portais-agro.consulta.txt"),
 }
 ARQUIVOS_OPCIONAIS = tuple(a for par in OPCIONAIS.values() for a in par)
 CONHECIDOS = frozenset(ARQUIVOS) | frozenset(ARQUIVOS_OPCIONAIS)
@@ -579,8 +585,102 @@ def coletar_chuva(ctx):
                                   f"GET (Accept-Profile: cotacoes) {ctx.base}/rest/v1/{q_reg}"])
 
 
+# Feeds RSS/Atom públicos (lista fechada: nada de URL vinda de dado). Conferidos em 02/12/2026.
+FEEDS_PORTAIS = (
+    ("Canal Rural", "https://www.canalrural.com.br/feed/"),
+    ("Canal Rural Agricultura", "https://www.canalrural.com.br/agricultura/feed/"),
+    ("Canal Rural Pecuária", "https://www.canalrural.com.br/pecuaria/feed/"),
+    ("Canal Rural Economia", "https://www.canalrural.com.br/economia/feed/"),
+    ("Agência Brasil Economia", "https://agenciabrasil.ebc.com.br/rss/economia/feed.xml"),
+)
+# Notícias Agrícolas, Agrolink, Cepea, Money Times e Conab não têm feed público que abra (404/403 em 02/12/2026).
+PORTAIS_DIAS = 3  # itens publicados até 3 dias antes do Dia
+PORTAIS_POR_FEED = 8
+PORTAIS_RESUMO_MAX = 600
+PORTAIS_BYTES_MAX = 2_000_000
+
+
+def _texto_limpo(valor, maximo):
+    """Texto de feed sem HTML, sem aspas duplas nem barra invertida (a citação literal tem de achar o trecho no
+    JSON gravado, onde aspas e barra viram escape) e numa linha só."""
+    t = html.unescape(re.sub(r"<[^>]+>", " ", html.unescape(str(valor or ""))))
+    t = " ".join(t.replace('"', "'").replace("\\", " ").replace("“", "'").replace("”", "'").split())
+    t = re.sub(r"\s*O post .{0,300}? apareceu primeiro em .{0,80}$", "", t)  # rodapé do WordPress (Canal Rural)
+    if len(t) > maximo:
+        t = t[:maximo].rsplit(" ", 1)[0] + " …"
+    return t
+
+
+def _data_item(valor):
+    valor = str(valor or "").strip()
+    if not valor:
+        return None
+    try:
+        return email.utils.parsedate_to_datetime(valor).date()
+    except (TypeError, ValueError, IndexError):
+        pass
+    try:
+        return dt.datetime.fromisoformat(valor.replace("Z", "+00:00")).date()
+    except ValueError:
+        return None
+
+
+def _itens_feed(corpo):
+    """(título, resumo, link, data) de RSS 2.0 ou Atom, sem DTD nem entidade externa."""
+    if len(corpo) > PORTAIS_BYTES_MAX or b"<!DOCTYPE" in corpo[:2000].upper() or b"<!ENTITY" in corpo:
+        raise SemFonte("feed fora do formato")
+    raiz = ET.fromstring(corpo)
+    atom = "{http://www.w3.org/2005/Atom}"
+    for item in raiz.iter("item"):
+        yield (item.findtext("title"), item.findtext("description"), item.findtext("link"),
+               item.findtext("pubDate") or item.findtext("{http://purl.org/dc/elements/1.1/}date"))
+    for item in raiz.iter(f"{atom}entry"):
+        link = item.find(f"{atom}link")
+        yield (item.findtext(f"{atom}title"), item.findtext(f"{atom}summary") or item.findtext(f"{atom}content"),
+               link.get("href") if link is not None else None, item.findtext(f"{atom}updated") or item.findtext(f"{atom}published"))
+
+
+def coletar_portais(ctx, feeds=None):
+    """Título, resumo e link dos últimos PORTAIS_DIAS dias de cada feed da lista fixa. Feed que falha é pulado."""
+    feeds = FEEDS_PORTAIS if feeds is None else feeds
+    dia, inicio = dt.date.fromisoformat(ctx.dia), dt.date.fromisoformat(ctx.dias_antes(PORTAIS_DIAS))
+    itens, estados, vistos = [], {}, set()
+    for nome, url in feeds:
+        host = urlsplit(url).hostname or ""
+        try:
+            corpo = baixar(url, {"User-Agent": "Mozilla/5.0 (compatible; PulsoBrasil/1.0)",
+                                 "Accept": "application/rss+xml, application/atom+xml, application/xml"}, tentativas=1)
+            achados = 0
+            for titulo, resumo, link, quando in _itens_feed(corpo):
+                d = _data_item(quando)
+                titulo, link = _texto_limpo(titulo, 160), str(link or "").strip()
+                if not d or not inicio <= d <= dia or not titulo or not link.startswith("https://") \
+                        or (urlsplit(link).hostname or "").removeprefix("www.") != host.removeprefix("www.") \
+                        or re.search(r"[\s\"\\<>]", link) or link in vistos:
+                    continue
+                vistos.add(link)  # a mesma matéria sai no feed geral e no da seção
+                itens.append({"portal": nome, "host": host, "titulo": titulo, "resumo": _texto_limpo(resumo, PORTAIS_RESUMO_MAX),
+                              "url": link, "publicado_em": d.isoformat()})
+                achados += 1
+                if achados >= PORTAIS_POR_FEED:
+                    break
+            estados[nome] = f"{achados} itens"
+        except Exception as erro:  # um feed ruim não derruba os outros; no log só a categoria
+            estados[nome] = f"pulado: {erro.categoria if isinstance(erro, ErroFonte) else type(erro).__name__}"
+    if not itens:
+        raise SemFonte("nenhum item de portal nos últimos dias")
+    itens.sort(key=lambda i: (i["publicado_em"], i["portal"]), reverse=True)
+    consulta = "".join(f"GET {url}\n" for _, url in feeds) + (
+        f"# Itens publicados de {inicio} a {dia}, até {PORTAIS_POR_FEED} por feed; link só https e do host do feed.\n"
+        "# Resumo sem HTML, aspas duplas trocadas por simples, até 600 caracteres.\n")
+    dados = {"consulta_em": agora_utc(), "origem": "feeds RSS públicos de portais do agro (lista fixa no coletor)",
+             "dia": ctx.dia, "estado_por_feed": estados, "itens": itens}
+    return dados, consulta
+
+
 COLETORES = (("mercado", coletar_mercado), ("referencias", coletar_referencias), ("insumos", coletar_insumos),
-             ("noticias", coletar_noticias), ("inmet", coletar_inmet), ("chuva", coletar_chuva))
+             ("noticias", coletar_noticias), ("inmet", coletar_inmet), ("chuva", coletar_chuva),
+             ("portais", coletar_portais))
 
 
 def gravar_opcional(pasta, nome, dados, consulta):
