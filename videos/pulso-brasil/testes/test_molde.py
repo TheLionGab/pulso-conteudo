@@ -10,7 +10,7 @@ from unittest import mock
 
 from assets.integridade import verificar
 from audio.roteiro import parse_validado
-from episodio import conferir_derivados, conferir_travas, validar, validar_forma
+from episodio import conferir_derivados, conferir_travas, textos, validar, validar_forma
 from gates.g_forma import checar as checar_formato
 from gates.g_repeticao import checar as checar_repeticao
 from gates.g_voz import checar as checar_voz
@@ -309,7 +309,9 @@ class Molde(unittest.TestCase):
         titulo_novo = dict(cenas['pracas'], titulo='R$ 99,00 dentro de MT')
         with self.assertRaisesRegex(ValueError, 'R\\$ 99 '):
             validar_forma(dict(bom, cenas=[intro, titulo_novo, *bom['cenas'][2:]]))
+        # 4º crítico: data seguida de vírgula ("Em 23/11,") também não conta.
         for fala_, n in (('No dia 23, *{R$ 9,70|nove e setenta}* e *{R$ 8,00|oito reais}*.', None),
+                         ('Em 23/11, *{R$ 9,70|nove e setenta}* e *{R$ 8,00|oito reais}*.', None),
                          ('Rondonópolis e Querência: 145,50–135,80, e a média *{R$ 140|cento e quarenta}*.', 3)):
             with self.subTest(fala_):
                 ep = dict(bom, roteiro=[curto, ['pracas', fala_, 0.15], trechos['conta'], trechos['fecho']])
@@ -332,6 +334,12 @@ class Molde(unittest.TestCase):
         soja_clima = [dict(c, fonte='INMET · avisos de 02/12') for c in (intro, cenas['acao'], cenas['fecho'])]
         validar_forma(dict(bom, tema='Chuva e janela de plantio da soja', cenas=soja_clima,
                            numeros_chave=bom['numeros_chave'][:1]))
+        # 4º crítico: safra da soja com fonte IMEA e sem valor em moeda na tela não é preço.
+        acao_safra = json.loads(json.dumps(cenas['acao'], ensure_ascii=False)
+                                .replace('PTAX de hoje: R$ 5,8573 (−1,90%).', 'Semeadura em 45% da área.'))
+        safra = [dict(c, fonte='IMEA · semeadura de 28/11') for c in (intro, acao_safra, cenas['fecho'])]
+        self.assertFalse(any('$' in t for t in textos(safra)))
+        validar_forma(dict(bom, tema='Plantio da soja chega a 45%', cenas=safra, numeros_chave=bom['numeros_chave'][:1]))
         validar_forma(dict(bom, data='2026-12-02', cenas=[intro, cenas['acao'], *bom['cenas'][1:]]))  # antes da regra
         for nome, ep, erro in (
                 ('abertura longa', dict(bom, roteiro=[trechos['intro'], *bom['roteiro'][1:]]), 'abertura com 22'),

@@ -157,6 +157,7 @@ ITENS_MAX = 2  # regra 5: no máximo 2 cards (ou barras) por cena
 MERCADO = re.compile(r"soja|milho|d[oó]lar|ptax|c[aâ]mbio|pra[cç]a|imea|algod|boi", re.I)
 FONTE_MERCADO = re.compile(r"IMEA|PTAX|Banco Central")
 FONTE_PRECO = re.compile(r"IMEA|PTAX|Banco Central|CEPEA|Cepea|\bB3\b")
+MOEDA = re.compile(r"(?:R|US)\$")
 
 
 def validar_forma(episodio):
@@ -168,9 +169,11 @@ def validar_forma(episodio):
     cenas = episodio["cenas"]
     assunto = f"{episodio.get('pauta_id', '')} {episodio.get('tema', '')} {episodio.get('titulo', '')}"
     acoes = [i for i, c in enumerate(cenas) if c["tipo"] == "checklist_acao"]
-    # Preço: assunto de mercado e cena com fonte de cotação ("Chuva no plantio da soja", só com INMET, é clima).
+    # Preço: assunto de mercado, cena com fonte de cotação e valor em moeda na tela ("Chuva no plantio da soja",
+    # só com INMET, é clima; "Plantio da soja chega a 45%", com IMEA e sem R$, é safra).
     if (episodio["data"] >= RITMO_DESDE and MERCADO.search(assunto)
-            and any(FONTE_PRECO.search(c.get("fonte", "")) for c in cenas)):
+            and any(FONTE_PRECO.search(c.get("fonte", "")) for c in cenas)
+            and any(MOEDA.search(t) for t in textos(cenas))):
         validar_ritmo(episodio)
     elif len(acoes) != 1 or acoes[0] >= ACAO_ATE:
         raise ValueError(f"cenas: uma checklist_acao, na 2ª ou 3ª cena (DESIGN regra 4); posições: {[i + 1 for i in acoes]}")
@@ -236,7 +239,7 @@ def validar_ritmo(episodio):
 
 
 REAIS_EXIBIDOS = re.compile(r"R\$\s*(\d+(?:\.\d{3})*(?:,\d+)?)")
-DATA_EXIBIDA = re.compile(r"(?<![\d.,])\d{1,2}/\d{1,2}(?:/\d{2,4})?(?![\d,])|\bdia\s+\d{1,2}\b", re.I)
+DATA_EXIBIDA = re.compile(r"(?<![\d.,])\d{1,2}/\d{1,2}(?:/\d{2,4})?(?!\d|,\d)|\bdia\s+\d{1,2}\b", re.I)
 LOTE_EXIBIDO = {"100", "1.000", "10.000"}  # o tamanho do lote ("em 1.000 sacas") não é cotação
 
 
