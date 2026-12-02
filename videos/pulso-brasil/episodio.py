@@ -156,6 +156,7 @@ ACAO_ATE = 3  # DESIGN.md regra 4: a cena de ação vem até a 3ª cena (~12 s)
 ITENS_MAX = 2  # regra 5: no máximo 2 cards (ou barras) por cena
 MERCADO = re.compile(r"soja|milho|d[oó]lar|ptax|c[aâ]mbio|pra[cç]a|imea|algod|boi", re.I)
 FONTE_MERCADO = re.compile(r"IMEA|PTAX|Banco Central")
+FONTE_PRECO = re.compile(r"IMEA|PTAX|Banco Central|CEPEA|Cepea|\bB3\b")
 
 
 def validar_forma(episodio):
@@ -167,7 +168,9 @@ def validar_forma(episodio):
     cenas = episodio["cenas"]
     assunto = f"{episodio.get('pauta_id', '')} {episodio.get('tema', '')} {episodio.get('titulo', '')}"
     acoes = [i for i, c in enumerate(cenas) if c["tipo"] == "checklist_acao"]
-    if episodio["data"] >= RITMO_DESDE and MERCADO.search(assunto):
+    # Preço: assunto de mercado e cena com fonte de cotação ("Chuva no plantio da soja", só com INMET, é clima).
+    if (episodio["data"] >= RITMO_DESDE and MERCADO.search(assunto)
+            and any(FONTE_PRECO.search(c.get("fonte", "")) for c in cenas)):
         validar_ritmo(episodio)
     elif len(acoes) != 1 or acoes[0] >= ACAO_ATE:
         raise ValueError(f"cenas: uma checklist_acao, na 2ª ou 3ª cena (DESIGN regra 4); posições: {[i + 1 for i in acoes]}")
@@ -213,15 +216,35 @@ def validar_ritmo(episodio):
         raise ValueError(f"roteiro: {cenas[0]['id']}: abertura com {len(abertura)} palavras faladas;"
                          f" até {FALA_ABERTURA} (~5 s), o resto vai para a cena seguinte (DESIGN regra 10)")
     for cid, texto in trechos.items():
-        n = len(NUMERO_FALADO.findall(texto))
+        n = len(numeros_falados(texto))
         if n > NUMEROS_POR_FALA:
             raise ValueError(f"roteiro: {cid}: {n} números falados; até {NUMEROS_POR_FALA} por cena (DESIGN regra 10)")
     if any(c["tipo"] == "checklist_acao" for c in cenas):
         raise ValueError("cenas: episódio de preço sem checklist_acao: dica genérica ('confira o câmbio do dia')"
                          " não é cena; mostre a conta em reais (DESIGN regra 4)")
-    if not any("R$" in str(n) for c in cenas[:REAIS_ATE] for n in numeros_da_cena(c)):
+    reais = set()
+    for c in cenas[:REAIS_ATE]:
+        for n in numeros_da_cena(c):
+            if "R$" in str(n):
+                reais |= numeros_do_texto(str(n))
+    if not reais:
         raise ValueError(f"cenas: episódio de preço sem valor em R$ nas {REAIS_ATE} primeiras cenas;"
                          " mostre quanto muda na saca, na arroba ou no lote (DESIGN regra 4)")
+    # O G1 prova cada numeros_chave contra o dossiê: o valor em R$ só vale provado (linha ou derivado).
+    if not any(aparece(i["numero"], reais) for i in episodio["numeros_chave"]):
+        raise ValueError("numeros_chave: o valor em R$ das 3 primeiras cenas entra em numeros_chave, para o G1"
+                         " conferir contra o dossiê (linha ou derivado, ex.: lote X * 1000)")
+
+
+DATA_EXIBIDA = re.compile(r"(?:dia\s+)?\d{1,2}/\d{1,2}(?:/\d{2,4})?|dia\s+\d{1,2}", re.I)
+LOTE_EXIBIDO = {"100", "1.000", "10.000"}  # o tamanho do lote ("em 1.000 sacas") não é cotação
+
+
+def numeros_falados(texto):
+    """Números da fala do trecho, com ou sem destaque (*5,45*, {5,45|…}, 5,45); data e tamanho de lote não contam."""
+    return [u for u in parse_validado(texto)
+            if re.search(r"\d", u["exibe"]) and (e := u["exibe"].strip(".,;:!?…")) not in LOTE_EXIBIDO
+            and not DATA_EXIBIDA.fullmatch(e)]
 
 
 def numeros_da_cena(cena):
