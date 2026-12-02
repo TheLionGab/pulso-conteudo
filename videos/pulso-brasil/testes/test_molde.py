@@ -208,7 +208,7 @@ class Molde(unittest.TestCase):
         capa = dict(bom, data='2026-12-03', cenas=[cenas[i] for i in ('intro', 'pracas', 'conta', 'fecho')],
                     roteiro=[['intro', 'O dólar subiu *{4,2%|quatro vírgula dois por cento}* em uma semana.', 0.15],
                              *[t for t in ex['roteiro'] if t[0] in ('pracas', 'conta', 'fecho')]],
-                    numeros_chave=ex['numeros_chave'][:1])
+                    numeros_chave=[ex['numeros_chave'][0], dict(ex['numeros_chave'][2], numero=145.5)])
         for titulo, certo in (('O dólar subiu mais que a soja', True), ('O milho caiu. O boi subiu.', True),
                               ('O milho caiu 2,5%. O boi subiu 1,8%.', True), ('Dólar sobe 1,4% e soja cai R$ 1,40', True),
                               ('Pré-plantio: diesel cai R$ 0,07 · MT', True),
@@ -296,8 +296,21 @@ class Molde(unittest.TestCase):
         curto = ['intro', '[gancho]O dólar subiu *{4,2%|quatro vírgula dois por cento}* em uma semana.', 0.15]
         bom = dict(ex, data='2026-12-03', cenas=[intro, cenas['pracas'], cenas['conta'], cenas['fecho']],
                    roteiro=[curto, trechos['pracas'], trechos['conta'], trechos['fecho']],
-                   numeros_chave=ex['numeros_chave'][:1])
+                   numeros_chave=[ex['numeros_chave'][0], dict(ex['numeros_chave'][2], numero=145.5)])
         validar_forma(bom)
+        # Crítico da PR 40: destaque nu (*5,45*) também é número falado; data e tamanho de lote não contam.
+        nu = ['pracas', 'Hoje *5,45*, ontem *5,50*, antes {5,52|cinco e cinquenta e dois} e 5,60.', 0.15]
+        with self.assertRaisesRegex(ValueError, 'pracas: 4 números'):
+            validar_forma(dict(bom, roteiro=[curto, nu, trechos['conta'], trechos['fecho']]))
+        lote = ['pracas', 'No {dia 23|dia vinte e três}, *{R$ 9,70|nove e setenta}* por saca: em 1.000 sacas, '
+                '*{R$ 9.700|nove mil e setecentos reais}*.', 0.15]
+        validar_forma(dict(bom, roteiro=[curto, lote, trechos['conta'], trechos['fecho']]))
+        # O R$ da tela tem de estar em numeros_chave (o G1 prova contra o dossiê): R$ 9.250 sem derivado não passa.
+        with self.assertRaisesRegex(ValueError, 'numeros_chave: o valor em R\\$'):
+            validar_forma(dict(bom, numeros_chave=ex['numeros_chave'][:1]))
+        # Clima que cita a cultura, sem fonte de cotação, segue a regra antiga (ação até a 3ª cena).
+        soja_clima = [dict(c, fonte='INMET · avisos de 02/12') for c in (intro, cenas['acao'], cenas['fecho'])]
+        validar_forma(dict(bom, tema='Chuva e janela de plantio da soja', cenas=soja_clima))
         validar_forma(dict(bom, data='2026-12-02', cenas=[intro, cenas['acao'], *bom['cenas'][1:]]))  # antes da regra
         for nome, ep, erro in (
                 ('abertura longa', dict(bom, roteiro=[trechos['intro'], *bom['roteiro'][1:]]), 'abertura com 22'),
