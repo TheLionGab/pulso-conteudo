@@ -81,6 +81,29 @@ class Molde(unittest.TestCase):
         # Episódio publicado depois do dia que se confere não conta como "recente".
         self.assertIsNone(checar_repeticao(dict(novo, data='2026-11-19', pauta_id='soja-pracas-mt-1911'), [recentes[-1]]))
 
+    def test_repeticao_grupo_dos_ultimos_2_episodios(self):
+        # 01 e 02/12/2026: tempestade do INMET e chuva na janela de aplicação, slugs diferentes, mesmo assunto.
+        ontem = dict(data='2026-12-01', pauta_id='tempestade-inmet-mt-0112', tema='Aviso de tempestade do INMET em Mato Grosso',
+                     titulo='Aviso de tempestade')
+        hoje = dict(data='2026-12-02', pauta_id='chuva-janela-aplicacao-mt-0212', titulo='Chuva forte na quinta', numeros_chave=[],
+                    tema='Previsão de chuva forte e janela de pulverização em Mato Grosso')
+        with self.assertRaisesRegex(ValueError, "grupo 'clima'.*2026-12-01"):
+            checar_repeticao(hoje, [ontem])
+        anteontem = dict(ontem, data='2026-11-30')
+        meio = dict(data='2026-12-01', pauta_id='boi-pracas-mt-0112', tema='Boi', titulo='Boi')
+        with self.assertRaisesRegex(ValueError, "grupo 'clima'.*2026-11-30"):
+            checar_repeticao(hoje, [anteontem, meio])
+        # No 3º dia o grupo pode voltar.
+        self.assertIsNone(checar_repeticao(hoje, [dict(ontem, data='2026-11-29'), meio, dict(meio, data='2026-11-30',
+                                                                                          pauta_id='dolar-semana-3011', tema='Dólar')]))
+        # A palavra mais à esquerda manda: dólar contra soja é câmbio, não soja.
+        soja = dict(data='2026-12-01', pauta_id='soja-pracas-mt-0112', tema='Soja', titulo='Soja')
+        self.assertIsNone(checar_repeticao(dict(hoje, pauta_id='dolar-soja-0212', tema='Dólar e soja'), [soja]))
+        with self.assertRaisesRegex(ValueError, "grupo 'soja'"):
+            checar_repeticao(dict(hoje, pauta_id='soja-safra-nova-b3-0212', tema='Soja na colheita'), [soja])
+        # El Niño não é o mesmo grupo da chuva da semana.
+        self.assertIsNone(checar_repeticao(dict(hoje, pauta_id='el-nino-verao-0212', tema='El Niño e o verão'), [ontem]))
+
     def test_hash(self):
         with tempfile.TemporaryDirectory() as tmp:
             arquivo = Path(tmp) / 'trilha.wav'
