@@ -208,7 +208,7 @@ class Molde(unittest.TestCase):
         capa = dict(bom, data='2026-12-03', cenas=[cenas[i] for i in ('intro', 'pracas', 'conta', 'fecho')],
                     roteiro=[['intro', 'O dólar subiu *{4,2%|quatro vírgula dois por cento}* em uma semana.', 0.15],
                              *[t for t in ex['roteiro'] if t[0] in ('pracas', 'conta', 'fecho')]],
-                    numeros_chave=[ex['numeros_chave'][0], dict(ex['numeros_chave'][2], numero=145.5)])
+                    numeros_chave=[ex['numeros_chave'][0], *(dict(ex['numeros_chave'][2], numero=n) for n in (145.5, 135.8))])
         for titulo, certo in (('O dólar subiu mais que a soja', True), ('O milho caiu. O boi subiu.', True),
                               ('O milho caiu 2,5%. O boi subiu 1,8%.', True), ('Dólar sobe 1,4% e soja cai R$ 1,40', True),
                               ('Pré-plantio: diesel cai R$ 0,07 · MT', True),
@@ -296,8 +296,11 @@ class Molde(unittest.TestCase):
         curto = ['intro', '[gancho]O dólar subiu *{4,2%|quatro vírgula dois por cento}* em uma semana.', 0.15]
         bom = dict(ex, data='2026-12-03', cenas=[intro, cenas['pracas'], cenas['conta'], cenas['fecho']],
                    roteiro=[curto, trechos['pracas'], trechos['conta'], trechos['fecho']],
-                   numeros_chave=[ex['numeros_chave'][0], dict(ex['numeros_chave'][2], numero=145.5)])
+                   numeros_chave=[ex['numeros_chave'][0], *(dict(ex['numeros_chave'][2], numero=n) for n in (145.5, 135.8))])
         validar_forma(bom)
+        # 2º crítico da PR 40: todo R$ das 3 primeiras cenas é provado, não só um deles.
+        with self.assertRaisesRegex(ValueError, 'R\\$ 135.8 '):
+            validar_forma(dict(bom, numeros_chave=bom['numeros_chave'][:2]))
         # Crítico da PR 40: destaque nu (*5,45*) também é número falado; data e tamanho de lote não contam.
         nu = ['pracas', 'Hoje *5,45*, ontem *5,50*, antes {5,52|cinco e cinquenta e dois} e 5,60.', 0.15]
         with self.assertRaisesRegex(ValueError, 'pracas: 4 números'):

@@ -160,7 +160,7 @@ Entradas (no fim deste texto): Dia, Pasta e Molde.
         `checklist_acao`: "confira o câmbio do dia, a praça e o frete" o produtor já sabe. Uma das 3 primeiras
         cenas mostra o valor em R$: na unidade dele (saca, arroba) ou num lote, com derivado `X * 1000`
         (só 100, 1000 ou 10000; `de` com um id): "R$ 9,25 por saca entre Rondonópolis e Querência são
-        *{R$ 9.250|nove mil duzentos e cinquenta reais}* em mil sacas". Esse valor em R$ entra em
+        *{R$ 9.250|nove mil duzentos e cinquenta reais}* em mil sacas". Todo valor em R$ dessas 3 cenas entra em
         `numeros_chave` (o G1 o prova contra o dossiê). O mesmo vale para o dólar: quanto a
         saca rendeu a mais ou a menos em reais. Fora de preço (clima, aviso), a `checklist_acao` é a 2ª ou a
         3ª cena e diz onde conferir (a previsão do município no app), não um conselho.
