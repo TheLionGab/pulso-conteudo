@@ -222,30 +222,29 @@ def validar_ritmo(episodio):
     if any(c["tipo"] == "checklist_acao" for c in cenas):
         raise ValueError("cenas: episódio de preço sem checklist_acao: dica genérica ('confira o câmbio do dia')"
                          " não é cena; mostre a conta em reais (DESIGN regra 4)")
-    reais = set()
-    for c in cenas[:REAIS_ATE]:
-        for n in numeros_da_cena(c):
-            if "R$" in str(n):
-                reais |= numeros_do_texto(str(n))
-    if not reais:
+    if not any("R$" in str(n) for c in cenas[:REAIS_ATE] for n in numeros_da_cena(c)):
         raise ValueError(f"cenas: episódio de preço sem valor em R$ nas {REAIS_ATE} primeiras cenas;"
                          " mostre quanto muda na saca, na arroba ou no lote (DESIGN regra 4)")
-    # O G1 prova cada numeros_chave contra o dossiê: todo valor em R$ dessas cenas só vale provado (linha ou derivado).
+    # O G1 prova cada numeros_chave contra o dossiê: todo valor em R$ dessas cenas (número, título, apoio, rótulo)
+    # só vale provado (linha ou derivado).
+    reais = {(float(n.replace(".", "").replace(",", ".")), len(n.partition(",")[2]))
+             for t in textos(cenas[:REAIS_ATE]) for n in REAIS_EXIBIDOS.findall(t)}
     for valor in sorted(reais):
         if not any(aparece(i["numero"], {valor}) for i in episodio["numeros_chave"]):
             raise ValueError(f"numeros_chave: o valor em R$ {valor[0]:g} das 3 primeiras cenas entra em numeros_chave,"
                              " para o G1 conferir contra o dossiê (linha ou derivado, ex.: lote X * 1000)")
 
 
-DATA_EXIBIDA = re.compile(r"(?:dia\s+)?\d{1,2}/\d{1,2}(?:/\d{2,4})?|dia\s+\d{1,2}", re.I)
+REAIS_EXIBIDOS = re.compile(r"R\$\s*(\d+(?:\.\d{3})*(?:,\d+)?)")
+DATA_EXIBIDA = re.compile(r"(?<![\d.,])\d{1,2}/\d{1,2}(?:/\d{2,4})?(?![\d,])|\bdia\s+\d{1,2}\b", re.I)
 LOTE_EXIBIDO = {"100", "1.000", "10.000"}  # o tamanho do lote ("em 1.000 sacas") não é cotação
 
 
 def numeros_falados(texto):
-    """Números da fala do trecho, com ou sem destaque (*5,45*, {5,45|…}, 5,45); data e tamanho de lote não contam."""
-    return [u for u in parse_validado(texto)
-            if re.search(r"\d", u["exibe"]) and (e := u["exibe"].strip(".,;:!?…")) not in LOTE_EXIBIDO
-            and not DATA_EXIBIDA.fullmatch(e)]
+    """Números da fala do trecho, com ou sem destaque (*5,45*, {5,45|…}, 5,45, 145,50–135,80 conta 2);
+    data ("dia 23", "23/11") e tamanho de lote não contam."""
+    exibido = DATA_EXIBIDA.sub(" ", " ".join(u["exibe"] for u in parse_validado(texto)))
+    return [n for n in re.findall(r"\d+(?:\.\d{3})*(?:,\d+)?", exibido) if n not in LOTE_EXIBIDO]
 
 
 def numeros_da_cena(cena):
