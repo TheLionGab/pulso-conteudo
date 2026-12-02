@@ -205,7 +205,10 @@ class Molde(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'regra 5'):
             validar_forma(dict(bom, cenas=[cenas['intro'], cenas['acao'], tres, cenas['fecho']]))
         # Capa do Reel (MODELO-INSTAGRAM.md): curta, com movimento, sem órgão nem "boletim".
-        capa = dict(bom, data='2026-12-03')
+        capa = dict(bom, data='2026-12-03', cenas=[cenas[i] for i in ('intro', 'pracas', 'conta', 'fecho')],
+                    roteiro=[['intro', 'O dólar subiu *{4,2%|quatro vírgula dois por cento}* em uma semana.', 0.15],
+                             *[t for t in ex['roteiro'] if t[0] in ('pracas', 'conta', 'fecho')]],
+                    numeros_chave=ex['numeros_chave'][:1])
         for titulo, certo in (('O dólar subiu mais que a soja', True), ('O milho caiu. O boi subiu.', True),
                               ('O milho caiu 2,5%. O boi subiu 1,8%.', True), ('Dólar sobe 1,4% e soja cai R$ 1,40', True),
                               ('Pré-plantio: diesel cai R$ 0,07 · MT', True),
@@ -265,6 +268,53 @@ class Molde(unittest.TestCase):
         self.assertEqual(conferir_derivados(razao), [])
         self.assertIn('fórmula não suportada', conferir_derivados(dict(razao, derivados=[
             dict(id='x', de=['ha', 'sc'], formula='HA * SC', valor=1)]))[0])
+        # 03/12/2026: a diferença entre praças num lote de 1.000 sacas (R$ 9,70/sc → R$ 9.700).
+        with tempfile.TemporaryDirectory() as tmp:
+            pasta = Path(tmp)
+            (pasta / 'fontes').mkdir()
+            (pasta / 'fontes/f.json').write_text(json.dumps({'a': 145.5, 'b': 135.8}))
+            linhas = [dict(id=k, numero=v, json_campo=dict(arquivo='fontes/f.json', caminho=[k]))
+                      for k, v in (('a', 145.5), ('b', 135.8))]
+            dif = dict(id='dif', de=['a', 'b'], formula='A - B', valor=9.7)
+            for lote, aprova in ((dict(id='lote', de=['dif'], formula='DIF * 1000', valor=9700.0), True),
+                                 (dict(id='lote', de=['dif'], formula='DIF * 1000', valor=9701.0), False),
+                                 (dict(id='lote', de=['dif'], formula='DIF * 37', valor=358.9), False),
+                                 (dict(id='lote', de=['a', 'b'], formula='A * 1000', valor=145500.0), False)):
+                with self.subTest(lote=lote):
+                    dossie = dict(linhas=linhas, derivados=[dif, lote])
+                    (pasta / 'dossie.json').write_text(json.dumps(dossie))
+                    self.assertEqual(self._g1(pasta, '--travar').returncode == 0, aprova)
+                    self.assertEqual(conferir_derivados(dossie) == [], aprova)
+
+    def test_ritmo_do_episodio_de_preco(self):
+        # 02/12/2026 refeito: 9 s na mesma tela de abertura, 4 cotações faladas no gráfico e a 2ª cena
+        # gasta com "confira o câmbio do dia, a praça e o frete".
+        ex = json.loads((ROOT / 'exemplos/2026-11-24-dolar-soja/episodio.json').read_text())
+        cenas = {c['id']: c for c in ex['cenas']}
+        trechos = {t[0]: t for t in ex['roteiro']}
+        intro = dict(cenas['intro'], titulo='O dólar subiu mais que a soja')
+        curto = ['intro', '[gancho]O dólar subiu *{4,2%|quatro vírgula dois por cento}* em uma semana.', 0.15]
+        bom = dict(ex, data='2026-12-03', cenas=[intro, cenas['pracas'], cenas['conta'], cenas['fecho']],
+                   roteiro=[curto, trechos['pracas'], trechos['conta'], trechos['fecho']],
+                   numeros_chave=ex['numeros_chave'][:1])
+        validar_forma(bom)
+        validar_forma(dict(bom, data='2026-12-02', cenas=[intro, cenas['acao'], *bom['cenas'][1:]]))  # antes da regra
+        for nome, ep, erro in (
+                ('abertura longa', dict(bom, roteiro=[trechos['intro'], *bom['roteiro'][1:]]), 'abertura com 22'),
+                ('4 números', dict(bom, roteiro=[*bom['roteiro'], trechos['serie']]), 'serie: 3 números'),
+                ('abertura em 2 trechos', dict(bom, roteiro=[curto, curto, *bom['roteiro'][1:]]), 'abertura com 22'),
+                ('dica genérica', dict(bom, cenas=[intro, cenas['acao'], *bom['cenas'][1:]]), 'conta em reais'),
+                ('sem reais até 12 s', dict(bom, cenas=[intro, cenas['conta'], cenas['serie'], cenas['pracas'],
+                                                       cenas['fecho']]), 'sem valor em R\\$')):
+            with self.subTest(nome):
+                with self.assertRaisesRegex(ValueError, erro):
+                    validar_forma(ep)
+        # Fora de preço (clima), a ação continua até a 3ª cena.
+        clima = dict(bom, pauta_id='chuva-janela-0312', tema='Chuva e janela de aplicação', titulo='Chuva na quinta',
+                     cenas=[dict(c, fonte='ECMWF · rodada de 02/12') for c in (intro, cenas['acao'], cenas['fecho'])])
+        validar_forma(clima)
+        with self.assertRaisesRegex(ValueError, 'regra 4'):
+            validar_forma(dict(clima, cenas=[clima['cenas'][0], clima['cenas'][2]]))
 
     def test_montar_exige_hashes_da_sintese(self):
         with tempfile.TemporaryDirectory() as tmp:
