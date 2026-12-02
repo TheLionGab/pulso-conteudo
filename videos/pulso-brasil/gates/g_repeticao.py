@@ -34,23 +34,25 @@ ULTIMOS_GRUPO = 2  # o grupo (clima, câmbio, boi...) dos 2 últimos episódios 
 # dois dias seguidos. A ordem da lista não importa; vale a palavra mais à esquerda.
 GRUPOS = {
     "enso": r"el nino|la nina|enso|pacifico",
-    "clima": r"chuva|tempestade|inmet|janela|pulveriz|clima|seca|geada|calor|estiagem|veranico",
+    "clima": r"chuva|tempestade|inmet|janela|pulveriz\w*|clima|seca|geada|calor|estiagem|veranico",
     "cambio": r"dolar|ptax|cambio",
     "boi": r"boi|arroba|pecuaria|bezerro|reposicao|gado",
     "algodao": r"algodao|pluma",
-    "milho": r"milho|etanol de milho|ddg",
+    "milho": r"milho|ddg",
     "soja": r"soja",
-    "insumo": r"insumo|adubo|fertiliz|ureia|potassio|cloreto|map |defensivo|semente",
+    "insumo": r"insumo|adubo|fertiliz\w*|ureia|potassio|cloreto|map|defensivo|semente",
     "frete": r"frete|diesel|combustivel|logistica|porto",
-    "gestao": r"custo|margem|gestao|operacao|caixa|credito|juros|seguro|plano safra|endividamento",
+    "gestao": r"custo|margem|margens|gestao|operacao|caixa|credito|juros|seguro|plano safra|endividamento",
 }
+# Palavra inteira (com plural em s): "enso" não casa em "extensao", "gado" em "agregado", "custo" em "custodia".
+GRUPOS = {nome: re.compile(rf"(?<!\w)(?:{padrao})s?(?!\w)") for nome, padrao in GRUPOS.items()}
 
 
 def grupo(publicado):
     """Grupo editorial do episódio (ou None): o da palavra-chave mais à esquerda no pauta_id, senão no tema."""
     for campo in ("pauta_id", "tema"):
         texto = " " + normalizar(str(publicado.get(campo) or "").replace("-", " ")) + " "
-        achados = [(m.start(), nome) for nome, padrao in GRUPOS.items() for m in [re.search(padrao, texto)] if m]
+        achados = [(m.start(), nome) for nome, padrao in GRUPOS.items() for m in [padrao.search(texto)] if m]
         if achados:
             return min(achados)[1]
     return None
