@@ -1,6 +1,7 @@
 import hashlib
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -208,14 +209,17 @@ class Molde(unittest.TestCase):
         capa = dict(bom, data='2026-12-03', cenas=[cenas[i] for i in ('intro', 'pracas', 'conta', 'fecho')],
                     roteiro=[['intro', 'O dólar subiu *{4,2%|quatro vírgula dois por cento}* em uma semana.', 0.15],
                              *[t for t in ex['roteiro'] if t[0] in ('pracas', 'conta', 'fecho')]],
-                    numeros_chave=[ex['numeros_chave'][0], *(dict(ex['numeros_chave'][2], numero=n) for n in (145.5, 135.8))])
+                    numeros_chave=[ex['numeros_chave'][0], *(dict(ex['numeros_chave'][2], numero=n) for n in (145.5, 135.8, 9.7))])
         for titulo, certo in (('O dólar subiu mais que a soja', True), ('O milho caiu. O boi subiu.', True),
                               ('O milho caiu 2,5%. O boi subiu 1,8%.', True), ('Dólar sobe 1,4% e soja cai R$ 1,40', True),
                               ('Pré-plantio: diesel cai R$ 0,07 · MT', True),
                               ('Aviso do INMET cobre 61 municípios', False), ('Boletim do dia', False),
                               ('Soja de MT sobe 1,74% na semana e praças variam', False)):
             with self.subTest(titulo=titulo):
-                ep = dict(capa, cenas=[dict(capa['cenas'][0], titulo=titulo), *capa['cenas'][1:]])
+                # R$ da capa também entra em numeros_chave (regra do episódio de preço).
+                reais = [dict(capa['numeros_chave'][1], numero=float(r.replace(',', '.'))) for r in re.findall(r'R\$ ([\d,]+)', titulo)]
+                ep = dict(capa, cenas=[dict(capa['cenas'][0], titulo=titulo), *capa['cenas'][1:]],
+                          numeros_chave=capa['numeros_chave'] + reais)
                 if certo:
                     validar_forma(ep)
                 else:
@@ -296,11 +300,24 @@ class Molde(unittest.TestCase):
         curto = ['intro', '[gancho]O dólar subiu *{4,2%|quatro vírgula dois por cento}* em uma semana.', 0.15]
         bom = dict(ex, data='2026-12-03', cenas=[intro, cenas['pracas'], cenas['conta'], cenas['fecho']],
                    roteiro=[curto, trechos['pracas'], trechos['conta'], trechos['fecho']],
-                   numeros_chave=[ex['numeros_chave'][0], *(dict(ex['numeros_chave'][2], numero=n) for n in (145.5, 135.8))])
+                   numeros_chave=[ex['numeros_chave'][0], *(dict(ex['numeros_chave'][2], numero=n) for n in (145.5, 135.8, 9.7))])
         validar_forma(bom)
         # 2º crítico da PR 40: todo R$ das 3 primeiras cenas é provado, não só um deles.
         with self.assertRaisesRegex(ValueError, 'R\\$ 135.8 '):
-            validar_forma(dict(bom, numeros_chave=bom['numeros_chave'][:2]))
+            validar_forma(dict(bom, numeros_chave=[n for n in bom['numeros_chave'] if n['numero'] != 135.8]))
+        # 3º crítico: o R$ do título (e de apoio/rótulo) também; e "dia 23" solto e "145,50–135,80" contam certo.
+        titulo_novo = dict(cenas['pracas'], titulo='R$ 99,00 dentro de MT')
+        with self.assertRaisesRegex(ValueError, 'R\\$ 99 '):
+            validar_forma(dict(bom, cenas=[intro, titulo_novo, *bom['cenas'][2:]]))
+        for fala_, n in (('No dia 23, *{R$ 9,70|nove e setenta}* e *{R$ 8,00|oito reais}*.', None),
+                         ('Rondonópolis e Querência: 145,50–135,80, e a média *{R$ 140|cento e quarenta}*.', 3)):
+            with self.subTest(fala_):
+                ep = dict(bom, roteiro=[curto, ['pracas', fala_, 0.15], trechos['conta'], trechos['fecho']])
+                if n is None:
+                    validar_forma(ep)
+                else:
+                    with self.assertRaisesRegex(ValueError, f'pracas: {n} números'):
+                        validar_forma(ep)
         # Crítico da PR 40: destaque nu (*5,45*) também é número falado; data e tamanho de lote não contam.
         nu = ['pracas', 'Hoje *5,45*, ontem *5,50*, antes {5,52|cinco e cinquenta e dois} e 5,60.', 0.15]
         with self.assertRaisesRegex(ValueError, 'pracas: 4 números'):
@@ -313,7 +330,8 @@ class Molde(unittest.TestCase):
             validar_forma(dict(bom, numeros_chave=ex['numeros_chave'][:1]))
         # Clima que cita a cultura, sem fonte de cotação, segue a regra antiga (ação até a 3ª cena).
         soja_clima = [dict(c, fonte='INMET · avisos de 02/12') for c in (intro, cenas['acao'], cenas['fecho'])]
-        validar_forma(dict(bom, tema='Chuva e janela de plantio da soja', cenas=soja_clima))
+        validar_forma(dict(bom, tema='Chuva e janela de plantio da soja', cenas=soja_clima,
+                           numeros_chave=bom['numeros_chave'][:1]))
         validar_forma(dict(bom, data='2026-12-02', cenas=[intro, cenas['acao'], *bom['cenas'][1:]]))  # antes da regra
         for nome, ep, erro in (
                 ('abertura longa', dict(bom, roteiro=[trechos['intro'], *bom['roteiro'][1:]]), 'abertura com 22'),
@@ -327,7 +345,8 @@ class Molde(unittest.TestCase):
                     validar_forma(ep)
         # Fora de preço (clima), a ação continua até a 3ª cena.
         clima = dict(bom, pauta_id='chuva-janela-0312', tema='Chuva e janela de aplicação', titulo='Chuva na quinta',
-                     cenas=[dict(c, fonte='ECMWF · rodada de 02/12') for c in (intro, cenas['acao'], cenas['fecho'])])
+                     cenas=[dict(c, fonte='ECMWF · rodada de 02/12') for c in (intro, cenas['acao'], cenas['fecho'])],
+                     numeros_chave=bom['numeros_chave'][:1])
         validar_forma(clima)
         with self.assertRaisesRegex(ValueError, 'regra 4'):
             validar_forma(dict(clima, cenas=[clima['cenas'][0], clima['cenas'][2]]))
