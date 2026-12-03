@@ -177,6 +177,13 @@ Entradas (no fim deste texto): Dia, Pasta e Molde.
         conferir no app. As regras acima continuam valendo: abertura curta, até 2 números por cena, nada
         sem fonte. O `episodio.py` estima a duração pelas palavras e reprova fora da faixa, dizendo
         quantas palavras faltam ou sobram; ajuste o roteiro e rode de novo.
+     i) Notícia quentinha (dono, 03/12/2026): o produtor abre o app para saber o que aconteceu ontem e hoje.
+        Se `portais-agro.json` ou `pulso-noticias.json` têm item publicado no Dia ou na véspera, o episódio
+        cita ao menos um, ligado ao assunto: escolha, entre os assuntos da roda que as fontes respondem com
+        número, o que tem notícia quente. Ela entra como `afirmacoes` (`snapshot` no arquivo, `trecho_literal`
+        copiado do `titulo` ou do `resumo`) e é dita com o portal e o dia na fala ("segundo o Canal Rural,
+        nesta quarta, ..."). Notícia de 2 ou 3 dias atrás só como apoio. O `episodio.py` reprova o episódio
+        que ignora toda notícia quente das fontes.
    - Gráfico `serie_linha`: todos os pontos da série, em ordem de data.
    - Barras são medida, não enfeite. `percentual` só quando o número é parte de um todo
      (90,8% da área): o `percentual` é o próprio número. Para comparar variações
