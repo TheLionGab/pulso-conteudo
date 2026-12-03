@@ -54,6 +54,18 @@ class Ranking(unittest.TestCase):
         self.assertEqual((safras['portal'], 'secao' in safras, safras['repercussao'], safras['mt']),
                          ('Safras & Mercado', False, 0, False))
 
+    def test_assunto_e_mt_sem_falso_positivo(self):
+        # Revisão do PR #42: "importante", "preço da gasolina", "Porto Alegre" e "financiamento imobiliário"
+        # não são negócio do produtor; Mato Grosso do Sul e "sinopse" não são MT.
+        for fora in ('É importante saber do décimo terceiro', 'Preço da gasolina sobe nos postos',
+                     'Porto Alegre recebe evento', 'Financiamento imobiliário cresce'):
+            self.assertEqual(coleta._assuntos(fora), [], fora)
+        self.assertEqual(coleta._assuntos('Exportações de milho crescem'), ['milho', 'mercado'])
+        self.assertEqual(coleta._assuntos('Financiamento rural com juros menores'), ['crédito'])
+        self.assertIsNone(coleta.re.search(coleta.MT, 'soja em mato grosso do sul'))
+        self.assertIsNone(coleta.re.search(coleta.MT, 'a sinopse do relatório'))
+        self.assertIsNotNone(coleta.re.search(coleta.MT, 'plantio em mato grosso avança'))
+
     def test_teto_de_itens(self):
         with mock.patch.object(coleta, 'PORTAIS_MAX', 2):
             self.assertEqual(len(self.coletar()['itens']), 2)

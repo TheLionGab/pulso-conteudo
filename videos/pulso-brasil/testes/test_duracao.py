@@ -95,6 +95,9 @@ class Duracao(unittest.TestCase):
         # "&" falado como "e".
         self.assertTrue(_portal_falado('Safras & Mercado', 'segundo a safras e mercado, a soja subiu.'))
         self.assertTrue(_portal_falado('Notícias Agrícolas', 'no notícias agrícolas, o milho firmou.'))
+        # A marca vem depois de quem atribui: "plantar mais soja" não cita o Mais Soja.
+        self.assertFalse(_portal_falado('Mais Soja', 'vale plantar mais soja este ano.'))
+        self.assertTrue(_portal_falado('Mais Soja', 'segundo o mais soja, a lavoura sofre.'))
         # Rótulo genérico do host (economia.uol.com.br) não vira marca.
         self.assertTrue(_portal_falado('economia.uol.com.br', 'o dólar caiu.'))
         self.assertTrue(_portal_falado('globorural.globo.com', 'segundo a globo rural, o boi subiu.'))
