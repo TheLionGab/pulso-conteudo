@@ -1,7 +1,10 @@
 """Faixa de 60–90 s do episódio diário (dono, 03/12/2026) e a estimativa pelas palavras antes da voz."""
+import json
+from pathlib import Path
+import tempfile
 import unittest
 
-from episodio import estimar_duracao, faixa_duracao, palavras_faladas, validar_duracao
+from episodio import conferir_quentinha, estimar_duracao, faixa_duracao, palavras_faladas, validar_duracao
 from gates.g_forma import checar as checar_formato
 
 VIDEO = dict(width=1080, height=1920, avg_frame_rate='30/1', r_frame_rate='30/1')
@@ -39,6 +42,27 @@ class Duracao(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'palavras faladas dão ~85 s'):
             validar_duracao(episodio(250), faixa)
         self.assertIsNone(faixa_duracao(episodio(137, data='2026-12-03')))
+
+    def test_noticia_quentinha(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pasta = Path(tmp)
+            (pasta / 'fontes').mkdir()
+            (pasta / 'fontes/portais-agro.json').write_text(json.dumps({'itens': [
+                {'portal': 'Canal Rural', 'titulo': 'Dólar fecha em queda com fluxo externo',
+                 'resumo': 'Moeda recuou 1%.', 'publicado_em': '2026-12-03'},
+                {'portal': 'Agência Brasil', 'titulo': 'Notícia velha', 'resumo': '', 'publicado_em': '2026-11-30'}]}))
+            ep = {'data': '2026-12-04', 'roteiro': [['a', 'Segundo o Canal Rural, o dólar caiu.', 0.15]]}
+            cita = {'afirmacoes': [{'snapshot': 'fontes/portais-agro.json',
+                                    'trecho_literal': 'Dólar fecha em queda com fluxo externo'}]}
+            self.assertEqual(conferir_quentinha(ep, cita, pasta), [])
+            # Sem afirmação, ou com a notícia velha, ou sem o portal na fala: reprova.
+            self.assertRegex(conferir_quentinha(ep, {}, pasta)[0], 'notícia quentinha: há 1 notícia')
+            velha = {'afirmacoes': [{'snapshot': 'fontes/portais-agro.json', 'trecho_literal': 'Notícia velha'}]}
+            self.assertEqual(len(conferir_quentinha(ep, velha, pasta)), 1)
+            calado = dict(ep, roteiro=[['a', 'O dólar caiu.', 0.15]])
+            self.assertEqual(len(conferir_quentinha(calado, cita, pasta)), 1)
+            # Sem notícia quente nas fontes, não exige nada.
+            self.assertEqual(conferir_quentinha(dict(ep, data='2026-12-10'), {}, pasta), [])
 
 
 if __name__ == '__main__':
