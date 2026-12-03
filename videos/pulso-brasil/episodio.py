@@ -238,6 +238,45 @@ def validar_ritmo(episodio):
                              " para o G1 conferir contra o dossiê (linha ou derivado, ex.: lote X * 1000)")
 
 
+SEGUNDOS_POR_PALAVRA = 0.334  # voz oficial: exemplo de 24/11 tem 137 palavras faladas, 1,25 s de pausa e 48 s
+CAUDA_S = 1.0  # audio/montar.py CAUDA
+FOLGA_S = 0.1  # ±10% de ritmo da voz entre episódios: o estimado mira o meio da faixa final, não a borda
+
+
+def palavras_faladas(episodio):
+    return sum(len(fala(texto).split()) for _, texto, _ in episodio["roteiro"])
+
+
+def estimar_duracao(episodio):
+    """Segundos do vídeo previstos antes da voz: palavras faladas, pausas e a cauda da trilha."""
+    pausas = sum(float(p) for *_, p in episodio["roteiro"])
+    return palavras_faladas(episodio) * SEGUNDOS_POR_PALAVRA + pausas + CAUDA_S
+
+
+def validar_duracao(episodio, faixa):
+    """Reprova antes de gastar voz o roteiro que não cabe na faixa (g_forma) com a folga do ritmo da voz.
+
+    Até 03/12/2026 os episódios saíam com 39–50 s; o dono pediu 1 a 1:30 min.
+    """
+    minimo, maximo = faixa
+    de, ate = minimo * (1 + FOLGA_S), maximo * (1 - FOLGA_S)
+    estimado = estimar_duracao(episodio)
+    if not de <= estimado <= ate:
+        pausas = sum(float(p) for *_, p in episodio["roteiro"])
+        alvo = [round((s - pausas - CAUDA_S) / SEGUNDOS_POR_PALAVRA) for s in (de, ate)]
+        raise ValueError(f"roteiro: {palavras_faladas(episodio)} palavras faladas dão ~{estimado:.0f} s; o vídeo tem"
+                         f" de ter {minimo}–{maximo} s, então o roteiro fala {alvo[0]}–{alvo[1]} palavras"
+                         " (mais contexto e consequência para o produtor, nunca número sem fonte)")
+
+
+def faixa_duracao(episodio):
+    gates = str(ROOT / "gates")
+    if gates not in sys.path:
+        sys.path.insert(0, gates)
+    from g_forma import DURACAO_DESDE, faixa_duracao as faixa
+    return faixa(episodio) if episodio["data"] >= DURACAO_DESDE else None
+
+
 REAIS_EXIBIDOS = re.compile(r"R\$\s*(\d+(?:\.\d{3})*(?:,\d+)?)")
 DATA_EXIBIDA = re.compile(r"(?<![\d.,])(?:\d{4}/\d{2,4}|\d{1,2}/\d{1,2}(?:/\d{2,4})?)(?!\d|,\d)"  # 23/11, safra 2025/26
                           r"|(?<!\$)(?<!\$\s)\b20\d{2}\b(?![.,/]\d)"  # ano solto (não R$ 2050)
@@ -425,6 +464,9 @@ if __name__ == "__main__":
         episodio = validar(json.loads(caminho.read_text()))
         if episodio["data"] >= FORMA_DESDE:
             validar_forma(episodio)
+        faixa = faixa_duracao(episodio)
+        if faixa:
+            validar_duracao(episodio, faixa)
         dossie = caminho.with_name("dossie.json")
         if dossie.is_file():
             dados = json.loads(dossie.read_text())
