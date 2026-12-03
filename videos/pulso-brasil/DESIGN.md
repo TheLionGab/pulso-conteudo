@@ -7,7 +7,7 @@ do código.
 
 ## O que não muda
 
-- 1080×1920, 30 fps, 40–50 s, voz oficial (`config/voz.json`), trilha do acervo.
+- 1080×1920, 30 fps, 60–90 s (alvo ~75 s; dono, 03/12/2026; `gates/g_forma.py` e `episodio.py`), voz oficial (`config/voz.json`), trilha do acervo.
 - Paleta e fonte de `video/src/lib.tsx` (`C`, `FONT` Inter): fundo `#05070A`, cards `#0F1419`,
   texto branco, âmbar `#F59E0B` para destaque, verde `#10B981`/`#34D399` para alta, vermelho
   `#EF4444` para queda. Nenhuma cor fora de `C`.
