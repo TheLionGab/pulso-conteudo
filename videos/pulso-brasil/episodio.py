@@ -269,6 +269,49 @@ def validar_duracao(episodio, faixa):
                          " (mais contexto e consequência para o produtor, nunca número sem fonte)")
 
 
+QUENTE_DIAS = 1  # dono, 03/12/2026: "notícias quentinhas" todo dia; quente = publicada no Dia ou na véspera
+FONTES_NOTICIA = {"fontes/portais-agro.json": ("itens", "portal"), "fontes/pulso-noticias.json": ("artigos", "fonte")}
+
+
+def _norm(texto):
+    return " ".join(str(texto).split()).casefold()
+
+
+def conferir_quentinha(episodio, dossie, pasta):
+    """Com notícia do Dia ou da véspera nas fontes, o episódio cita ao menos uma: afirmação no dossiê com
+    trecho literal dela e o portal dito na fala. Sem notícia quente nas fontes, não exige nada."""
+    hoje = date.fromisoformat(episodio["data"])
+    quentes = {}
+    for rel, (chave, campo) in FONTES_NOTICIA.items():
+        arq = pasta / rel
+        if not arq.is_file():
+            continue
+        try:
+            itens = json.loads(arq.read_text()).get(chave, [])
+        except (ValueError, AttributeError):
+            continue
+        for item in itens if isinstance(itens, list) else []:
+            try:
+                idade = (hoje - date.fromisoformat(str(item.get("publicado_em", ""))[:10])).days
+            except ValueError:
+                continue
+            if 0 <= idade <= QUENTE_DIAS and item.get(campo):
+                texto = _norm(f"{item.get('titulo', '')} {item.get('resumo', '')}")
+                quentes.setdefault(rel, []).append((texto, _norm(item[campo])))
+    if not quentes:
+        return []
+    falado = _norm(" ".join(fala(t) for _, t, _ in episodio["roteiro"]))
+    for af in dossie.get("afirmacoes", []):
+        trecho = _norm(af.get("trecho_literal", ""))
+        for texto, quem in quentes.get(af.get("snapshot"), []):
+            if trecho and trecho in texto and quem in falado:
+                return []
+    total = sum(len(v) for v in quentes.values())
+    return [f"notícia quentinha: há {total} notícia(s) do Dia ou da véspera em portais-agro/pulso-noticias e o"
+            " episódio não cita nenhuma; leve ao menos uma como afirmação (trecho_literal do título ou resumo)"
+            " e diga o portal na fala (\"segundo o Canal Rural, ...\")"]
+
+
 def faixa_duracao(episodio):
     gates = str(ROOT / "gates")
     if gates not in sys.path:
@@ -476,6 +519,8 @@ if __name__ == "__main__":
             from g_conteudo_pro import falhas_de
             erros += falhas_de(episodio, dados)
             erros += conferir_travas(dados, caminho.parent)
+            if faixa:  # mesma data de corte da faixa de 60–90 s
+                erros += conferir_quentinha(episodio, dados, caminho.parent)
             if erros:
                 raise ValueError("; ".join(erros))
     except (ValueError, OSError) as erro:
