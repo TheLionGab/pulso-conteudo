@@ -288,27 +288,35 @@ def _compacto(texto):
 
 
 ROTULO_GENERICO = {"www", "m", "com", "br", "gov", "org", "net", "ebc", "globo", "uol", "rss", "feed", "agro",
-                   "noticias", "noticia", "portal", "site", "news"}
+                   "noticias", "noticia", "portal", "site", "news", "economia", "agricultura", "pecuaria", "mercado",
+                   "agronegocio", "rural", "campo", "blog", "blogs", "revista"}
 
 
 def _marca(quem):
-    """Marca do portal como a fala a diz, compacta: "Canal Rural Economia" (feed com seção) → "canalrural";
+    """Marca do portal como a fala a diz, compacta: "Canal Rural" → "canalrural", "Safras & Mercado" → "safrasmercado";
     host do pulso-noticias "agenciabrasil.ebc.com.br" → "agenciabrasil". None se não há marca útil."""
     if "." in quem and " " not in quem:
         rotulos = [r for r in quem.split(".") if _compacto(r) not in ROTULO_GENERICO]
         marca = _compacto(max(rotulos, key=len)) if rotulos else ""
-    else:  # nome de feed: as 2 primeiras palavras são a marca (FEEDS_PORTAIS em diario/coletar_dados.py)
-        marca = _compacto(" ".join(quem.split()[:2]))
+    else:  # portal do portais-agro já é a marca, sem a seção (FEEDS_PORTAIS "Marca · Seção" no coletor)
+        marca = _compacto(quem.partition("·")[0])
     return marca if len(marca) >= 5 else None  # "g1", "agro" soltos casariam por acaso
 
 
 def _portal_falado(quem, falado):
-    """O portal aparece na fala pela marca, como palavras inteiras; sem marca útil, basta o trecho literal."""
+    """O portal aparece na fala pela marca, como palavras inteiras ("Safras e Mercado" vale por "Safras & Mercado");
+    sem marca útil, basta o trecho literal."""
     marca = _marca(quem)
     if marca is None:
         return True
+    marcas = {marca, _compacto(quem.partition("·")[0].replace("&", " e "))}
     palavras = [_compacto(p) for p in falado.split()]
-    return any("".join(palavras[i:j]) == marca for i in range(len(palavras)) for j in range(i + 1, min(i + 4, len(palavras)) + 1))
+    palavras = [p for p in palavras if p]
+    return any("".join(palavras[i:j]) in marcas
+               for i in range(len(palavras)) for j in range(i + 1, min(i + 5, len(palavras)) + 1))
+
+
+TRECHO_MIN_PALAVRAS = 4  # "dólar" sozinho casaria com qualquer notícia quente
 
 
 def conferir_quentinha(episodio, dossie, pasta):
@@ -338,11 +346,12 @@ def conferir_quentinha(episodio, dossie, pasta):
     for af in dossie.get("afirmacoes", []):
         trecho = _norm(af.get("trecho_literal", ""))
         for texto, quem in quentes.get(af.get("snapshot"), []):
-            if trecho and trecho in texto and _portal_falado(quem, falado):
+            if len(trecho.split()) >= TRECHO_MIN_PALAVRAS and trecho in texto and _portal_falado(quem, falado):
                 return []
     total = sum(len(v) for v in quentes.values())
     return [f"notícia quentinha: há {total} notícia(s) do Dia ou da véspera em portais-agro/pulso-noticias e o"
-            " episódio não cita nenhuma; leve ao menos uma como afirmação (trecho_literal do título ou resumo)"
+            " episódio não cita nenhuma; leve ao menos uma como afirmação (trecho_literal de"
+            f" {TRECHO_MIN_PALAVRAS} palavras ou mais, do título ou resumo)"
             " e diga o portal na fala (\"segundo o Canal Rural, ...\")"]
 
 
