@@ -239,7 +239,10 @@ def validar_ritmo(episodio):
                              " para o G1 conferir contra o dossiê (linha ou derivado, ex.: lote X * 1000)")
 
 
-SEGUNDOS_POR_PALAVRA = 0.334  # voz oficial: exemplo de 24/11 tem 137 palavras faladas, 1,25 s de pausa e 48 s
+# Voz oficial: o exemplo de 24/11 tem 137 palavras faladas, 1,25 s de pausa e 48 s. O montar.py só acelera
+# (atempo 1,0–1,25), então a voz bruta é desse ritmo ou mais lenta: o roteiro aprovado aqui (até 81 s estimado)
+# nunca fica curto, e o mais lento cabe no ALVO de 87 s do montar.py até 108 s de fala bruta.
+SEGUNDOS_POR_PALAVRA = 0.334
 CAUDA_S = 1.0  # audio/montar.py CAUDA
 FOLGA_S = 0.1  # ±10% de ritmo da voz entre episódios: o estimado mira o meio da faixa final, não a borda
 
@@ -284,13 +287,28 @@ def _compacto(texto):
     return re.sub(r"[^a-z0-9]", "", sem_acento.casefold())
 
 
-def _portal_falado(quem, falado):
-    """O portal aparece na fala pelo nome ("Canal Rural") ou, se a fonte é um host (pulso-noticias grava
-    `canalrural.com.br`), pelo 1º rótulo do host sem www ("canalrural")."""
+ROTULO_GENERICO = {"www", "m", "com", "br", "gov", "org", "net", "ebc", "globo", "uol", "rss", "feed", "agro",
+                   "noticias", "noticia", "portal", "site", "news"}
+
+
+def _marca(quem):
+    """Marca do portal como a fala a diz, compacta: "Canal Rural Economia" (feed com seção) → "canalrural";
+    host do pulso-noticias "agenciabrasil.ebc.com.br" → "agenciabrasil". None se não há marca útil."""
     if "." in quem and " " not in quem:
-        quem = quem.removeprefix("www.").split(".")[0]
-    nome = _compacto(quem)
-    return bool(nome) and nome in _compacto(falado)
+        rotulos = [r for r in quem.split(".") if _compacto(r) not in ROTULO_GENERICO]
+        marca = _compacto(max(rotulos, key=len)) if rotulos else ""
+    else:  # nome de feed: as 2 primeiras palavras são a marca (FEEDS_PORTAIS em diario/coletar_dados.py)
+        marca = _compacto(" ".join(quem.split()[:2]))
+    return marca if len(marca) >= 5 else None  # "g1", "agro" soltos casariam por acaso
+
+
+def _portal_falado(quem, falado):
+    """O portal aparece na fala pela marca, como palavras inteiras; sem marca útil, basta o trecho literal."""
+    marca = _marca(quem)
+    if marca is None:
+        return True
+    palavras = [_compacto(p) for p in falado.split()]
+    return any("".join(palavras[i:j]) == marca for i in range(len(palavras)) for j in range(i + 1, min(i + 4, len(palavras)) + 1))
 
 
 def conferir_quentinha(episodio, dossie, pasta):

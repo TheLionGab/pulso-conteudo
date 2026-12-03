@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from episodio import conferir_quentinha, estimar_duracao, faixa_duracao, palavras_faladas, validar_duracao
+from episodio import _portal_falado, conferir_quentinha, estimar_duracao, faixa_duracao, palavras_faladas, validar_duracao
 from gates.g_forma import checar as checar_formato
 
 VIDEO = dict(width=1080, height=1920, avg_frame_rate='30/1', r_frame_rate='30/1')
@@ -83,6 +83,18 @@ class Duracao(unittest.TestCase):
             # Portal errado na fala continua reprovando.
             self.assertEqual(len(conferir_quentinha(dict(ep, roteiro=[['a', 'Segundo o Canal Rural, recorde.', 0]]),
                                                     cita, pasta)), 1)
+
+    def test_marca_do_portal(self):
+        # Feed com seção (FEEDS_PORTAIS): a fala diz só a marca.
+        self.assertTrue(_portal_falado('canal rural economia', 'segundo o canal rural, o dólar caiu.'))
+        self.assertTrue(_portal_falado('agência brasil economia', 'segundo a agência brasil, subiu.'))
+        self.assertTrue(_portal_falado('globorural.globo.com', 'segundo a globo rural, o boi subiu.'))
+        # Rótulo genérico do host não casa com palavra comum da fala.
+        self.assertFalse(_portal_falado('agro.estadao.com.br', 'o agronegócio de mt cresceu.'))
+        self.assertTrue(_portal_falado('agro.estadao.com.br', 'segundo o estadão, cresceu.'))
+        self.assertFalse(_portal_falado('canal rural', 'o canal ruralista falou.'))
+        # Host sem marca útil (g1.globo.com): basta o trecho literal no dossiê.
+        self.assertTrue(_portal_falado('g1.globo.com', 'o dólar caiu.'))
 
 
 if __name__ == '__main__':
