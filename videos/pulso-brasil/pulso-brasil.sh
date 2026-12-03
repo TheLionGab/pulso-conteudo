@@ -73,18 +73,22 @@ fi
 "$python" -m audio.trilha "$public"
 bash audio/mix.sh "$public" "$public/mix.m4a"
 
-"$python" - "$trabalho" <<'PY'
+"$python" - "$trabalho" "$raiz/gates" <<'PY'
 import json
 import math
 from pathlib import Path
 import sys
 
 p = Path(sys.argv[1])
+sys.path.insert(0, sys.argv[2])
+from g_forma import faixa_duracao
+
 ep = json.loads((p / "episodio.json").read_text())
 timeline = json.loads((p / "video/public/timeline.json").read_text())
 duracao = math.ceil(timeline["duracao"] * 30) / 30
-if not 30 <= duracao <= 60:
-    sys.exit(f"Duração calculada {duracao:.2f} s fora de 30–60 s")
+minimo, maximo = faixa_duracao(ep)
+if not minimo <= duracao <= maximo:
+    sys.exit(f"Duração calculada {duracao:.2f} s fora de {minimo}–{maximo} s")
 for capa, arquivo in [(False, "props.json"), (True, "props-capa.json")]:
     (p / arquivo).write_text(json.dumps(dict(episodio=ep, timeline=timeline, capa=capa), ensure_ascii=False))
 PY
