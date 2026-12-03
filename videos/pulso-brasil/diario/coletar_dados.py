@@ -34,6 +34,7 @@ import datetime as dt
 import email.utils
 import hashlib
 import html
+import http.client
 import json
 import os
 import re
@@ -103,7 +104,7 @@ def baixar(url, cabecalhos=None, tentativas=3, espera=30):
             ultimo = f"{categoria} {e.read().decode(errors='replace')[:200]}"
             if 400 <= e.code < 500 and e.code != 429:
                 break
-        except (URLError, TimeoutError, OSError) as e:
+        except (URLError, TimeoutError, OSError, http.client.HTTPException) as e:  # IncompleteRead: corpo cortado
             ultimo = categoria = type(e).__name__
         if n + 1 < tentativas:
             time.sleep(espera)
@@ -586,22 +587,69 @@ def coletar_chuva(ctx):
                                   f"GET (Accept-Profile: cotacoes) {ctx.base}/rest/v1/{q_reg}"])
 
 
-# Feeds RSS/Atom públicos (lista fechada: nada de URL vinda de dado). Conferidos em 02/12/2026.
+# Feeds RSS/Atom públicos (lista fechada: nada de URL vinda de dado). Nome "Marca · Seção": a marca é o que a fala
+# diz ("segundo o Canal Rural") e vai em `portal`; a seção fica em `secao`. Todos lidos e com item do dia em 03/12/2026.
 FEEDS_PORTAIS = (
     ("Canal Rural", "https://www.canalrural.com.br/feed/"),
-    ("Canal Rural Agricultura", "https://www.canalrural.com.br/agricultura/feed/"),
-    ("Canal Rural Pecuária", "https://www.canalrural.com.br/pecuaria/feed/"),
-    ("Canal Rural Economia", "https://www.canalrural.com.br/economia/feed/"),
-    ("Agência Brasil Economia", "https://agenciabrasil.ebc.com.br/rss/economia/feed.xml"),
+    ("Canal Rural · Agricultura", "https://www.canalrural.com.br/agricultura/feed/"),
+    ("Canal Rural · Pecuária", "https://www.canalrural.com.br/pecuaria/feed/"),
+    ("Canal Rural · Economia", "https://www.canalrural.com.br/economia/feed/"),
+    ("Agência Brasil · Economia", "https://agenciabrasil.ebc.com.br/rss/economia/feed.xml"),
     # Boi, soja Cepea/Paranaguá, China e câmbio com o "por quê" no subtítulo; responde em gzip mesmo sem pedir.
     ("Globo Rural", "https://globorural.globo.com/rss/globorural/"),
+    ("Notícias Agrícolas", "https://www.noticiasagricolas.com.br/noticias.rss"),
+    ("Agrolink", "https://www.agrolink.com.br/rss/noticias.rss"),
+    ("Safras & Mercado", "https://safras.com.br/feed/"),
+    ("Mais Soja", "https://maissoja.com.br/feed/"),
+    ("AgFeed", "https://agfeed.com.br/feed/"),
+    ("Portal do Agronegócio", "https://www.portaldoagronegocio.com.br/feed"),
+    ("Compre Rural", "https://www.comprerural.com/feed/"),
 )
-# Notícias Agrícolas, Agrolink, Cepea, Money Times, Portal DBO e Conab não têm feed público que abra
-# (404/403 em 02/12/2026); InfoMoney e Cultivar respondem 200 sem itens.
+# Sem feed público em 03/12/2026: Cepea, Conab, Embrapa, Imea e Cultivar. Broadcast (só coluna de opinião) e
+# InfoMoney (1 item em 4 dias) ficam de fora.
 PORTAIS_DIAS = 3  # itens publicados até 3 dias antes do Dia
-PORTAIS_POR_FEED = 8
+PORTAIS_POR_FEED = 8  # itens do assunto do produtor por feed
+PORTAIS_MAX = 60  # no arquivo, os mais quentes e relevantes primeiro
 PORTAIS_RESUMO_MAX = 600
 PORTAIS_BYTES_MAX = 2_000_000
+# Assunto do produtor de MT (a roda da pauta). Item sem nenhum fica fora: "décimo terceiro" e "IA e empregos" não
+# viram notícia quentinha que o episódio teria de citar.
+ASSUNTOS_PORTAIS = {
+    "soja": r"\bsoja",
+    "milho": r"\bmilho",
+    "boi": r"\bboi\b|\barroba|pecu[áa]ri|bovin|\bgado\b|\bcarne bovina",
+    "algodão": r"algod[ãa]o",
+    "câmbio": r"d[óo]lar|c[âa]mbio|\bptax",
+    "insumo": r"fertiliz|\badubo|defensiv|\binsumo|\bsemente|\bdiesel|\bureia\b|pot[áa]ssio",
+    "frete": r"\bfrete|log[íi]stic|\bportos?\b|ferrovi|rodovi|armazenag",
+    "clima": r"\bchuvas?\b|\bclima|el ni[ñn]o|la ni[ñn]a|\bseca\b|estiagem|\bgeada|tempestade|\binmet\b",
+    "mercado": r"\bpre[çc]os?\b|cota[çc][ãa]o|exporta|importa|\bchina\b|chicago|\bcbot\b|\bcepea\b|\bimea\b|\bconab\b",
+    "safra": r"\bsafra|colheita|plantio|semeadura|produtividade|lavoura|ferrugem|cigarrinha|\bpraga",
+    "crédito": r"cr[ée]dito rural|plano safra|\bjuros\b|\bselic\b|financiamento|recupera[çc][ãa]o judicial",
+}
+MT = r"mato grosso|\bmt\b|cuiab[áa]|sorriso|sinop|rondon[óo]polis|lucas do rio verde|primavera do leste|nova mutum|campo verde|sapezal|querência"
+
+
+def _assuntos(texto):
+    t = texto.casefold()
+    return [a for a, padrao in ASSUNTOS_PORTAIS.items() if re.search(padrao, t)]
+
+
+def _palavras_titulo(titulo):
+    return {p for p in re.findall(r"\w{4,}", titulo.casefold())}
+
+
+def _ranquear(itens):
+    """Repercussão = quantos outros portais deram a mesma matéria (título parecido); relevância soma assuntos,
+    MT e repercussão. Ordem: mais recente primeiro e, no mesmo dia, mais relevante."""
+    palavras = [_palavras_titulo(i["titulo"]) for i in itens]
+    for i, item in enumerate(itens):
+        outros = {itens[j]["portal"] for j in range(len(itens)) if j != i and itens[j]["portal"] != item["portal"]
+                  and palavras[i] and len(palavras[i] & palavras[j]) / len(palavras[i] | palavras[j]) >= 0.5}
+        item["repercussao"] = len(outros)
+        item["relevancia"] = len(item["assuntos"]) + 2 * item["mt"] + 2 * item["repercussao"]
+    itens.sort(key=lambda i: (i["publicado_em"], i["relevancia"], i["portal"]), reverse=True)
+    return itens[:PORTAIS_MAX]
 
 
 def _texto_limpo(valor, maximo):
@@ -654,9 +702,11 @@ def coletar_portais(ctx, feeds=None):
     itens, estados, vistos = [], {}, set()
     for nome, url in feeds:
         host = urlsplit(url).hostname or ""
+        portal, _, secao = (p.strip() for p in nome.partition("·"))
         try:
             corpo = baixar(url, {"User-Agent": "Mozilla/5.0 (compatible; PulsoBrasil/1.0)",
-                                 "Accept": "application/rss+xml, application/atom+xml, application/xml"}, tentativas=1)
+                                 "Accept": "application/rss+xml, application/atom+xml, application/xml"},
+                           tentativas=2, espera=5)
             achados = 0
             for titulo, resumo, link, quando in _itens_feed(corpo):
                 d = _data_item(quando)
@@ -665,9 +715,17 @@ def coletar_portais(ctx, feeds=None):
                         or (urlsplit(link).hostname or "").removeprefix("www.") != host.removeprefix("www.") \
                         or re.search(r"[\s\"\\<>]", link) or link in vistos:
                     continue
+                resumo = _texto_limpo(resumo, PORTAIS_RESUMO_MAX)
+                assuntos = _assuntos(f"{titulo} {resumo}")
+                if not assuntos:
+                    continue  # fora do negócio do produtor
                 vistos.add(link)  # a mesma matéria sai no feed geral e no da seção
-                itens.append({"portal": nome, "host": host, "titulo": titulo, "resumo": _texto_limpo(resumo, PORTAIS_RESUMO_MAX),
-                              "url": link, "publicado_em": d.isoformat()})
+                item = {"portal": portal, "host": host, "titulo": titulo, "resumo": resumo, "url": link,
+                        "publicado_em": d.isoformat(), "assuntos": assuntos,
+                        "mt": bool(re.search(MT, f"{titulo} {resumo}".casefold()))}
+                if secao:
+                    item["secao"] = secao
+                itens.append(item)
                 achados += 1
                 if achados >= PORTAIS_POR_FEED:
                     break
@@ -676,10 +734,13 @@ def coletar_portais(ctx, feeds=None):
             estados[nome] = f"pulado: {erro.categoria if isinstance(erro, ErroFonte) else type(erro).__name__}"
     if not itens:
         raise SemFonte("nenhum item de portal nos últimos dias")
-    itens.sort(key=lambda i: (i["publicado_em"], i["portal"]), reverse=True)
+    itens = _ranquear(itens)
     consulta = "".join(f"GET {url}\n" for _, url in feeds) + (
-        f"# Itens publicados de {inicio} a {dia}, até {PORTAIS_POR_FEED} por feed; link só https e do host do feed.\n"
-        "# Resumo sem HTML, aspas duplas trocadas por simples, até 600 caracteres.\n")
+        f"# Itens publicados de {inicio} a {dia}, até {PORTAIS_POR_FEED} do assunto do produtor por feed e"
+        f" {PORTAIS_MAX} no total; link só https e do host do feed.\n"
+        "# Resumo sem HTML, aspas duplas trocadas por simples, até 600 caracteres.\n"
+        "# assuntos: regex ASSUNTOS_PORTAIS no título e resumo; mt: cita MT ou cidade-polo; repercussao: outros portais"
+        " com título parecido (Jaccard >= 0,5); relevancia = assuntos + 2*mt + 2*repercussao.\n")
     dados = {"consulta_em": agora_utc(), "origem": "feeds RSS públicos de portais do agro (lista fixa no coletor)",
              "dia": ctx.dia, "estado_por_feed": estados, "itens": itens}
     return dados, consulta
