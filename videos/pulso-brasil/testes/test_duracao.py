@@ -61,6 +61,9 @@ class Duracao(unittest.TestCase):
             self.assertEqual(len(conferir_quentinha(ep, velha, pasta)), 1)
             calado = dict(ep, roteiro=[['a', 'O dólar caiu.', 0.15]])
             self.assertEqual(len(conferir_quentinha(calado, cita, pasta)), 1)
+            # Trecho curto ("Dólar") casaria com qualquer notícia: não conta.
+            curto = {'afirmacoes': [{'snapshot': 'fontes/portais-agro.json', 'trecho_literal': 'Dólar fecha'}]}
+            self.assertEqual(len(conferir_quentinha(ep, curto, pasta)), 1)
             # Sem notícia quente nas fontes, não exige nada.
             self.assertEqual(conferir_quentinha(dict(ep, data='2026-12-10'), {}, pasta), [])
 
@@ -85,9 +88,18 @@ class Duracao(unittest.TestCase):
                                                     cita, pasta)), 1)
 
     def test_marca_do_portal(self):
-        # Feed com seção (FEEDS_PORTAIS): a fala diz só a marca.
-        self.assertTrue(_portal_falado('canal rural economia', 'segundo o canal rural, o dólar caiu.'))
-        self.assertTrue(_portal_falado('agência brasil economia', 'segundo a agência brasil, subiu.'))
+        # Feed com seção (FEEDS_PORTAIS "Marca · Seção"): a fala diz só a marca.
+        self.assertTrue(_portal_falado('Canal Rural · Economia', 'segundo o canal rural, o dólar caiu.'))
+        self.assertTrue(_portal_falado('Agência Brasil · Economia', 'segundo a agência brasil, subiu.'))
+        self.assertFalse(_portal_falado('Canal Rural · Economia', 'a economia do campo subiu.'))
+        # "&" falado como "e".
+        self.assertTrue(_portal_falado('Safras & Mercado', 'segundo a safras e mercado, a soja subiu.'))
+        self.assertTrue(_portal_falado('Notícias Agrícolas', 'no notícias agrícolas, o milho firmou.'))
+        # A marca vem depois de quem atribui: "plantar mais soja" não cita o Mais Soja.
+        self.assertFalse(_portal_falado('Mais Soja', 'vale plantar mais soja este ano.'))
+        self.assertTrue(_portal_falado('Mais Soja', 'segundo o mais soja, a lavoura sofre.'))
+        # Rótulo genérico do host (economia.uol.com.br) não vira marca.
+        self.assertTrue(_portal_falado('economia.uol.com.br', 'o dólar caiu.'))
         self.assertTrue(_portal_falado('globorural.globo.com', 'segundo a globo rural, o boi subiu.'))
         # Rótulo genérico do host não casa com palavra comum da fala.
         self.assertFalse(_portal_falado('agro.estadao.com.br', 'o agronegócio de mt cresceu.'))
