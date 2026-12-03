@@ -33,8 +33,12 @@ Entradas (no fim deste texto): Dia, Pasta e Molde.
        É previsão de ensemble: diga "previsão", nunca "vai chover" como certeza. O dia da semana de cada data
        está em `dias_semana` (não calcule de cabeça; o `episodio.py` reprova "sábado, 06/12" se 06/12 é
        domingo). A fonte é `modelo` com o link `modelo_url` (cite o ECMWF no fecho e na legenda).
-     `portais-agro.json`: `itens` dos últimos 3 dias dos feeds de portais do agro (`portal`, `titulo`, `resumo`,
-       `url`, `publicado_em`). É onde está o "por quê" (o que puxou o dólar, a soja, o boi; o que o El Niño indica).
+     `portais-agro.json`: `itens` dos últimos 3 dias dos feeds de portais do agro (Canal Rural, Globo Rural,
+       Notícias Agrícolas, Agrolink, Safras & Mercado, Mais Soja, AgFeed, Portal do Agronegócio, Compre Rural,
+       Agência Brasil), só do negócio do produtor, já na ordem das melhores: mais recente primeiro e, no mesmo
+       dia, maior `relevancia` (`assuntos` da roda + `mt` + `repercussao`, que é quantos outros portais deram
+       a mesma matéria). Campos: `portal` (a marca, que a fala diz), `secao`, `titulo`, `resumo`, `url`,
+       `publicado_em`, `assuntos`, `mt`, `repercussao`, `relevancia`. É onde está o "por quê" (o que puxou o dólar, a soja, o boi; o que o El Niño indica).
        Cite só como `afirmacoes` (`snapshot`: `fontes/portais-agro.json`, `trecho_literal` copiado do `resumo` ou
        do `titulo`), com o portal e o dia na fala. Número que só existe no resumo (ex.: soja para a colheita na B3)
        entra como linha do dossiê com `snapshot` e um `trecho_literal` que contém o número, dito com o portal.
@@ -86,7 +90,7 @@ Entradas (no fim deste texto): Dia, Pasta e Molde.
      d) Variação da semana de uma cultura (soja, milho, algodão, boi), em reais e em dólar.
      e) PTAX e câmbio contra o preço em reais.
      f) Manchete recente, só como apoio de contexto (nunca como causa de movimento de preço).
-     g) "Por quê" e "entenda" (`portais-agro.json`: Canal Rural e Agência Brasil; quando o resumo cita o Cepea
+     g) "Por quê" e "entenda" (`portais-agro.json`; quando o resumo cita o Cepea
         ou o Imea, diga "segundo o Cepea, citado pelo Canal Rural") explica por que o dólar, a soja ou o boi se moveram, ou o que o El Niño indica. A explicação entra
         só como `afirmacoes` com `trecho_literal` exato do resumo e é dita com a fonte na fala ("segundo o
         Cepea, ..."); o número continua saindo de `json_campo` nas fontes de dado. Um episódio de câmbio
@@ -180,10 +184,12 @@ Entradas (no fim deste texto): Dia, Pasta e Molde.
      i) Notícia quentinha (dono, 03/12/2026): o produtor abre o app para saber o que aconteceu ontem e hoje.
         Se `portais-agro.json` ou `pulso-noticias.json` têm item publicado no Dia ou na véspera, o episódio
         cita ao menos um, ligado ao assunto: escolha, entre os assuntos da roda que as fontes respondem com
-        número, o que tem notícia quente. Ela entra como `afirmacoes` (`snapshot` no arquivo, `trecho_literal`
-        copiado do `titulo` ou do `resumo`) e é dita com o portal e o dia na fala ("segundo o Canal Rural,
-        nesta quarta, ..."). Notícia de 2 ou 3 dias atrás só como apoio. O `episodio.py` reprova o episódio
-        que ignora toda notícia quente das fontes.
+        número, o que tem notícia quente. Entre as quentes, prefira a melhor: a que mais portais deram
+        (`repercussao`), a que fala de MT (`mt`) e a do assunto do episódio; com duas boas, cite as duas.
+        Ela entra como `afirmacoes` (`snapshot` no arquivo, `trecho_literal` de 4 palavras ou mais, copiado
+        do `titulo` ou do `resumo`) e é dita com a marca do portal e o dia na fala ("segundo o Canal Rural,
+        nesta quarta, ..."; "Safras & Mercado" pode ser dito "Safras e Mercado"). Notícia de 2 ou 3 dias
+        atrás só como apoio. O `episodio.py` reprova o episódio que ignora toda notícia quente das fontes.
    - Gráfico `serie_linha`: todos os pontos da série, em ordem de data.
    - Barras são medida, não enfeite. `percentual` só quando o número é parte de um todo
      (90,8% da área): o `percentual` é o próprio número. Para comparar variações
