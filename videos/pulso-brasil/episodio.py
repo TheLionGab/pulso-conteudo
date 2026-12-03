@@ -6,6 +6,7 @@ import math
 from pathlib import Path
 import re
 import sys
+import unicodedata
 from urllib.parse import urlsplit
 
 from audio.roteiro import parse_validado
@@ -277,6 +278,21 @@ def _norm(texto):
     return " ".join(str(texto).split()).casefold()
 
 
+def _compacto(texto):
+    """Só letras e dígitos, sem acento: "Agência Brasil" e "agenciabrasil.ebc.com.br" viram "agenciabrasil"."""
+    sem_acento = unicodedata.normalize("NFKD", str(texto)).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]", "", sem_acento.casefold())
+
+
+def _portal_falado(quem, falado):
+    """O portal aparece na fala pelo nome ("Canal Rural") ou, se a fonte é um host (pulso-noticias grava
+    `canalrural.com.br`), pelo 1º rótulo do host sem www ("canalrural")."""
+    if "." in quem and " " not in quem:
+        quem = quem.removeprefix("www.").split(".")[0]
+    nome = _compacto(quem)
+    return bool(nome) and nome in _compacto(falado)
+
+
 def conferir_quentinha(episodio, dossie, pasta):
     """Com notícia do Dia ou da véspera nas fontes, o episódio cita ao menos uma: afirmação no dossiê com
     trecho literal dela e o portal dito na fala. Sem notícia quente nas fontes, não exige nada."""
@@ -304,7 +320,7 @@ def conferir_quentinha(episodio, dossie, pasta):
     for af in dossie.get("afirmacoes", []):
         trecho = _norm(af.get("trecho_literal", ""))
         for texto, quem in quentes.get(af.get("snapshot"), []):
-            if trecho and trecho in texto and quem in falado:
+            if trecho and trecho in texto and _portal_falado(quem, falado):
                 return []
     total = sum(len(v) for v in quentes.values())
     return [f"notícia quentinha: há {total} notícia(s) do Dia ou da véspera em portais-agro/pulso-noticias e o"

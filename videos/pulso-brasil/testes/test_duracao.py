@@ -64,6 +64,26 @@ class Duracao(unittest.TestCase):
             # Sem notícia quente nas fontes, não exige nada.
             self.assertEqual(conferir_quentinha(dict(ep, data='2026-12-10'), {}, pasta), [])
 
+    def test_noticia_quentinha_com_fonte_em_host(self):
+        # pulso-noticias grava a fonte como host do link (coletar_dados.coletar_noticias); a fala diz o nome.
+        with tempfile.TemporaryDirectory() as tmp:
+            pasta = Path(tmp)
+            (pasta / 'fontes').mkdir()
+            (pasta / 'fontes/pulso-noticias.json').write_text(json.dumps({'artigos': [
+                {'titulo': 'Exportação de soja bate recorde', 'fonte': 'agenciabrasil.ebc.com.br',
+                 'publicado_em': '2026-12-04'},
+                {'titulo': 'Milho firme no porto', 'fonte': 'www.canalrural.com.br', 'publicado_em': '2026-12-03'}]}))
+            ep = {'data': '2026-12-04', 'roteiro': [['a', 'Segundo a Agência Brasil, a exportação bateu recorde.', 0.15]]}
+            cita = {'afirmacoes': [{'snapshot': 'fontes/pulso-noticias.json',
+                                    'trecho_literal': 'Exportação de soja bate recorde'}]}
+            self.assertEqual(conferir_quentinha(ep, cita, pasta), [])
+            canal = {'afirmacoes': [{'snapshot': 'fontes/pulso-noticias.json', 'trecho_literal': 'Milho firme no porto'}]}
+            self.assertEqual(conferir_quentinha(dict(ep, roteiro=[['a', 'Segundo o Canal Rural, o milho firmou.', 0]]),
+                                                canal, pasta), [])
+            # Portal errado na fala continua reprovando.
+            self.assertEqual(len(conferir_quentinha(dict(ep, roteiro=[['a', 'Segundo o Canal Rural, recorde.', 0]]),
+                                                    cita, pasta)), 1)
+
 
 if __name__ == '__main__':
     unittest.main()
