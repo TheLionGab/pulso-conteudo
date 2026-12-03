@@ -312,10 +312,15 @@ def _portal_falado(quem, falado):
     marcas = {marca, _compacto(quem.partition("·")[0].replace("&", " e "))}
     palavras = [_compacto(p) for p in falado.split()]
     palavras = [p for p in palavras if p]
-    return any("".join(palavras[i:j]) in marcas
+    # A marca vem logo depois de quem atribui ("segundo o Canal Rural", "no Notícias Agrícolas"): "plantar mais
+    # soja" não cita o Mais Soja.
+    return any("".join(palavras[i:j]) in marcas and ATRIBUICAO & set(palavras[max(0, i - 3):i])
                for i in range(len(palavras)) for j in range(i + 1, min(i + 5, len(palavras)) + 1))
 
 
+ATRIBUICAO = {"segundo", "conforme", "acordo", "diz", "disse", "dizem", "informa", "informou", "publicou", "publica",
+              "mostra", "mostrou", "aponta", "apontou", "traz", "trouxe", "relata", "noticiou", "site", "portal",
+              "no", "na", "do", "da", "pelo", "pela"}
 TRECHO_MIN_PALAVRAS = 4  # "dólar" sozinho casaria com qualquer notícia quente
 
 
