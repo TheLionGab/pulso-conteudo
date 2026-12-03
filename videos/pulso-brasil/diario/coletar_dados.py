@@ -621,13 +621,15 @@ ASSUNTOS_PORTAIS = {
     "algodão": r"algod[ãa]o",
     "câmbio": r"d[óo]lar|c[âa]mbio|\bptax",
     "insumo": r"fertiliz|\badubo|defensiv|\binsumo|\bsemente|\bdiesel|\bureia\b|pot[áa]ssio",
-    "frete": r"\bfrete|log[íi]stic|\bportos?\b|ferrovi|rodovi|armazenag",
+    "frete": r"\bfrete|log[íi]stic|\bportos?\b(?! alegre)|ferrovi|rodovi|armazenag",
     "clima": r"\bchuvas?\b|\bclima|el ni[ñn]o|la ni[ñn]a|\bseca\b|estiagem|\bgeada|tempestade|\binmet\b",
-    "mercado": r"\bpre[çc]os?\b|cota[çc][ãa]o|exporta|importa|\bchina\b|chicago|\bcbot\b|\bcepea\b|\bimea\b|\bconab\b",
+    # Sem "preço" solto (gasolina, ovo) nem "importa" solto ("importante"): preço do agro já cai na cultura.
+    "mercado": r"\bexporta[çcdr]|\bimporta[çcdr]|\bchina\b|chicago|\bcbot\b|\bcepea\b|\bimea\b|\bconab\b",
     "safra": r"\bsafra|colheita|plantio|semeadura|produtividade|lavoura|ferrugem|cigarrinha|\bpraga",
-    "crédito": r"cr[ée]dito rural|plano safra|\bjuros\b|\bselic\b|financiamento|recupera[çc][ãa]o judicial",
+    "crédito": r"cr[ée]dito rural|plano safra|\bjuros\b|\bselic\b|financiamento (?:rural|agr)|recupera[çc][ãa]o judicial",
 }
-MT = r"mato grosso|\bmt\b|cuiab[áa]|sorriso|sinop|rondon[óo]polis|lucas do rio verde|primavera do leste|nova mutum|campo verde|sapezal|querência"
+MT = (r"mato grosso\b(?! do sul)|\bmt\b|cuiab[áa]|\bsorriso\b|\bsinop\b|rondon[óo]polis|lucas do rio verde"
+      r"|primavera do leste|nova mutum|campo verde|sapezal|querência")
 
 
 def _assuntos(texto):
