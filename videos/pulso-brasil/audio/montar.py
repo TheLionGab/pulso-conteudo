@@ -23,6 +23,15 @@ EP = os.path.dirname(os.path.abspath(A))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(__file__)), "gates"))
 from g2_fala import checar  # noqa: E402
 from g_voz import checar as checar_voz  # noqa: E402
+from g_forma import DURACAO, faixa_duracao  # noqa: E402
+
+# Faixa de 60–90 s (dono, 03/12/2026): só acelera a fala que passaria do teto; antes disso, ALVO
+# de 49 s comprimia o roteiro de ~75 s com atempo 1,25 e o vídeo caía abaixo de 60 s.
+_ep_json = os.path.join(EP, "episodio.json")
+if os.path.isfile(_ep_json):
+    with open(_ep_json) as entrada:
+        if faixa_duracao(json.load(entrada)) == DURACAO:
+            ALVO = DURACAO[1] - CAUDA - 2.0
 
 checar(ROTEIRO, parse, os.path.join(EP, "dossie.json"))
 registro = os.path.join(A, "sintese.json")

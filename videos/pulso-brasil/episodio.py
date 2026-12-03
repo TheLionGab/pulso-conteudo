@@ -6,6 +6,7 @@ import math
 from pathlib import Path
 import re
 import sys
+import unicodedata
 from urllib.parse import urlsplit
 
 from audio.roteiro import parse_validado
@@ -238,6 +239,121 @@ def validar_ritmo(episodio):
                              " para o G1 conferir contra o dossiê (linha ou derivado, ex.: lote X * 1000)")
 
 
+# Voz oficial: o exemplo de 24/11 tem 137 palavras faladas, 1,25 s de pausa e 48 s. O montar.py só acelera
+# (atempo 1,0–1,25), então a voz bruta é desse ritmo ou mais lenta: o roteiro aprovado aqui (até 81 s estimado)
+# nunca fica curto, e o mais lento cabe no ALVO de 87 s do montar.py até 108 s de fala bruta.
+SEGUNDOS_POR_PALAVRA = 0.334
+CAUDA_S = 1.0  # audio/montar.py CAUDA
+FOLGA_S = 0.1  # ±10% de ritmo da voz entre episódios: o estimado mira o meio da faixa final, não a borda
+
+
+def palavras_faladas(episodio):
+    return sum(len(fala(texto).split()) for _, texto, _ in episodio["roteiro"])
+
+
+def estimar_duracao(episodio):
+    """Segundos do vídeo previstos antes da voz: palavras faladas, pausas e a cauda da trilha."""
+    pausas = sum(float(p) for *_, p in episodio["roteiro"])
+    return palavras_faladas(episodio) * SEGUNDOS_POR_PALAVRA + pausas + CAUDA_S
+
+
+def validar_duracao(episodio, faixa):
+    """Reprova antes de gastar voz o roteiro que não cabe na faixa (g_forma) com a folga do ritmo da voz.
+
+    Até 03/12/2026 os episódios saíam com 39–50 s; o dono pediu 1 a 1:30 min.
+    """
+    minimo, maximo = faixa
+    de, ate = minimo * (1 + FOLGA_S), maximo * (1 - FOLGA_S)
+    estimado = estimar_duracao(episodio)
+    if not de <= estimado <= ate:
+        pausas = sum(float(p) for *_, p in episodio["roteiro"])
+        alvo = [round((s - pausas - CAUDA_S) / SEGUNDOS_POR_PALAVRA) for s in (de, ate)]
+        raise ValueError(f"roteiro: {palavras_faladas(episodio)} palavras faladas dão ~{estimado:.0f} s; o vídeo tem"
+                         f" de ter {minimo}–{maximo} s, então o roteiro fala {alvo[0]}–{alvo[1]} palavras"
+                         " (mais contexto e consequência para o produtor, nunca número sem fonte)")
+
+
+QUENTE_DIAS = 1  # dono, 03/12/2026: "notícias quentinhas" todo dia; quente = publicada no Dia ou na véspera
+FONTES_NOTICIA = {"fontes/portais-agro.json": ("itens", "portal"), "fontes/pulso-noticias.json": ("artigos", "fonte")}
+
+
+def _norm(texto):
+    return " ".join(str(texto).split()).casefold()
+
+
+def _compacto(texto):
+    """Só letras e dígitos, sem acento: "Agência Brasil" e "agenciabrasil.ebc.com.br" viram "agenciabrasil"."""
+    sem_acento = unicodedata.normalize("NFKD", str(texto)).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]", "", sem_acento.casefold())
+
+
+ROTULO_GENERICO = {"www", "m", "com", "br", "gov", "org", "net", "ebc", "globo", "uol", "rss", "feed", "agro",
+                   "noticias", "noticia", "portal", "site", "news"}
+
+
+def _marca(quem):
+    """Marca do portal como a fala a diz, compacta: "Canal Rural Economia" (feed com seção) → "canalrural";
+    host do pulso-noticias "agenciabrasil.ebc.com.br" → "agenciabrasil". None se não há marca útil."""
+    if "." in quem and " " not in quem:
+        rotulos = [r for r in quem.split(".") if _compacto(r) not in ROTULO_GENERICO]
+        marca = _compacto(max(rotulos, key=len)) if rotulos else ""
+    else:  # nome de feed: as 2 primeiras palavras são a marca (FEEDS_PORTAIS em diario/coletar_dados.py)
+        marca = _compacto(" ".join(quem.split()[:2]))
+    return marca if len(marca) >= 5 else None  # "g1", "agro" soltos casariam por acaso
+
+
+def _portal_falado(quem, falado):
+    """O portal aparece na fala pela marca, como palavras inteiras; sem marca útil, basta o trecho literal."""
+    marca = _marca(quem)
+    if marca is None:
+        return True
+    palavras = [_compacto(p) for p in falado.split()]
+    return any("".join(palavras[i:j]) == marca for i in range(len(palavras)) for j in range(i + 1, min(i + 4, len(palavras)) + 1))
+
+
+def conferir_quentinha(episodio, dossie, pasta):
+    """Com notícia do Dia ou da véspera nas fontes, o episódio cita ao menos uma: afirmação no dossiê com
+    trecho literal dela e o portal dito na fala. Sem notícia quente nas fontes, não exige nada."""
+    hoje = date.fromisoformat(episodio["data"])
+    quentes = {}
+    for rel, (chave, campo) in FONTES_NOTICIA.items():
+        arq = pasta / rel
+        if not arq.is_file():
+            continue
+        try:
+            itens = json.loads(arq.read_text()).get(chave, [])
+        except (ValueError, AttributeError):
+            continue
+        for item in itens if isinstance(itens, list) else []:
+            try:
+                idade = (hoje - date.fromisoformat(str(item.get("publicado_em", ""))[:10])).days
+            except ValueError:
+                continue
+            if 0 <= idade <= QUENTE_DIAS and item.get(campo):
+                texto = _norm(f"{item.get('titulo', '')} {item.get('resumo', '')}")
+                quentes.setdefault(rel, []).append((texto, _norm(item[campo])))
+    if not quentes:
+        return []
+    falado = _norm(" ".join(fala(t) for _, t, _ in episodio["roteiro"]))
+    for af in dossie.get("afirmacoes", []):
+        trecho = _norm(af.get("trecho_literal", ""))
+        for texto, quem in quentes.get(af.get("snapshot"), []):
+            if trecho and trecho in texto and _portal_falado(quem, falado):
+                return []
+    total = sum(len(v) for v in quentes.values())
+    return [f"notícia quentinha: há {total} notícia(s) do Dia ou da véspera em portais-agro/pulso-noticias e o"
+            " episódio não cita nenhuma; leve ao menos uma como afirmação (trecho_literal do título ou resumo)"
+            " e diga o portal na fala (\"segundo o Canal Rural, ...\")"]
+
+
+def faixa_duracao(episodio):
+    gates = str(ROOT / "gates")
+    if gates not in sys.path:
+        sys.path.insert(0, gates)
+    from g_forma import DURACAO_DESDE, faixa_duracao as faixa
+    return faixa(episodio) if episodio["data"] >= DURACAO_DESDE else None
+
+
 REAIS_EXIBIDOS = re.compile(r"R\$\s*(\d+(?:\.\d{3})*(?:,\d+)?)")
 DATA_EXIBIDA = re.compile(r"(?<![\d.,])(?:\d{4}/\d{2,4}|\d{1,2}/\d{1,2}(?:/\d{2,4})?)(?!\d|,\d)"  # 23/11, safra 2025/26
                           r"|(?<!\$)(?<!\$\s)\b20\d{2}\b(?![.,/]\d)"  # ano solto (não R$ 2050)
@@ -425,6 +541,9 @@ if __name__ == "__main__":
         episodio = validar(json.loads(caminho.read_text()))
         if episodio["data"] >= FORMA_DESDE:
             validar_forma(episodio)
+        faixa = faixa_duracao(episodio)
+        if faixa:
+            validar_duracao(episodio, faixa)
         dossie = caminho.with_name("dossie.json")
         if dossie.is_file():
             dados = json.loads(dossie.read_text())
@@ -434,6 +553,8 @@ if __name__ == "__main__":
             from g_conteudo_pro import falhas_de
             erros += falhas_de(episodio, dados)
             erros += conferir_travas(dados, caminho.parent)
+            if faixa:  # mesma data de corte da faixa de 60–90 s
+                erros += conferir_quentinha(episodio, dados, caminho.parent)
             if erros:
                 raise ValueError("; ".join(erros))
     except (ValueError, OSError) as erro:
