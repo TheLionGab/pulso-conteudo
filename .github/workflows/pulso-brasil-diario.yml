@@ -335,7 +335,10 @@ jobs:
           set -e
           echo "--- fim da saída do Claude (saída $codigo, últimas 20 linhas, sem chaves) ---"
           tail -n 20 "$LOGS/claude.log" | bash "$RAIZ/diario/redigir.sh"
-          [ "$codigo" -eq 0 ] || exit "$codigo"
+          if [ "$codigo" -ne 0 ]; then
+            echo "Claude saiu $codigo; diario/escrever_episodio.py assume o episódio."
+            python -I "$RAIZ/diario/escrever_episodio.py" "$PASTA" "$DIA"
+          fi
           # PTAX e IMEA do script não podem ter sido mexidos e fontes/ não pode ter ganhado arquivo do modelo.
           python -I "$RAIZ/diario/coletar_dados.py" --conferir "$PASTA" --trava "$TRAVA" 2>&1 | tee -a "$LOGS/claude.log"
           if [ -f "$PASTA/sem-episodio.txt" ]; then
