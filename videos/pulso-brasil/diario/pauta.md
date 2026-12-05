@@ -209,6 +209,10 @@ Entradas (no fim deste texto): Dia, Pasta e Molde.
      "Veja se o seu município está na lista."); não cite recurso que o app não tem. Sem preço do Pro,
      "grátis", urgência falsa ou promessa de resultado.
 
+   - Comparativo na fala (maior, menor, melhor, pior, máximo, mínimo, recorde, líder, mais alto, mais baixo,
+     inédito) só entra com uma linha em `dossie.comparativos`: `{"trecho": "<pedaço da fala com a palavra>",
+     "ids": ["<linhas ou derivados que provam>"]}`. Na dúvida, diga os dois números sem o comparativo.
+
 4. Fecho (última cena, `fecho_app`): liga o fato do dia ao benefício do Pulso Pro que o resolve
    (os benefícios reais do app; não invente outro). Não diga "de graça", "grátis", "baixe grátis", nem preço,
    desconto, teste ou prazo. Escolha UMA frase pelo fato do dia e a repita, com o mesmo benefício, no

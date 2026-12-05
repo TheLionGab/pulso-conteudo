@@ -566,6 +566,9 @@ if __name__ == "__main__":
             sys.path.insert(0, str(ROOT / "gates"))
             from g_conteudo_pro import falhas_de
             erros += falhas_de(episodio, dados)
+            # G2 também aqui: em 04/12/2026 o autor escreveu "maior" sem dossie.comparativos e só o render viu.
+            from g2_fala import falhas_de as falhas_de_fala
+            erros += falhas_de_fala(episodio["roteiro"], parse_validado, dados)
             erros += conferir_travas(dados, caminho.parent)
             if faixa:  # mesma data de corte da faixa de 60–90 s
                 erros += conferir_quentinha(episodio, dados, caminho.parent)
