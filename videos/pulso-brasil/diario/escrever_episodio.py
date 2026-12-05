@@ -123,12 +123,24 @@ def cotacao_ultima(pasta):
 FONTES_NOTICIA = (("fontes/portais-agro.json", "itens", "portal"), ("fontes/pulso-noticias.json", "artigos", "fonte"))
 RAIZ_PRODUTO = {"soja": r"\bsoja\b", "milho": r"\bmilho\b", "boi": r"\b(boi|arroba|pecu[aá]ri\w+)\b", "algodao": r"\balgod[aã]o\b"}
 
+# o pulso-noticias traz o portal como host; só host conhecido tem nome para a voz dizer
+NOME_DO_HOST = {
+    "canalrural.com.br": "Canal Rural", "globorural.globo.com": "Globo Rural", "agrolink.com.br": "Agrolink",
+    "noticiasagricolas.com.br": "Notícias Agrícolas", "safras.com.br": "Safras & Mercado", "maissoja.com.br": "Mais Soja",
+    "agfeed.com.br": "AgFeed", "portaldoagronegocio.com.br": "Portal do Agronegócio", "comprerural.com": "Compre Rural",
+    "agenciabrasil.ebc.com.br": "Agência Brasil",
+}
+
 def frases_inteiras(item):
-    """Título e frases completas do resumo; nada é cortado no meio."""
-    yield True, " ".join(str(item.get("titulo") or "").split()).rstrip(" .!?:;")
+    """Título e frases completas do resumo; nada é cortado no meio e pergunta nunca vira afirmação."""
+    titulo = " ".join(str(item.get("titulo") or "").split())
+    if "?" not in titulo:
+        yield True, titulo.rstrip(" .!:;")
     resumo = " ".join(str(item.get("resumo") or "").split())
-    for achado in re.finditer(r"[^.!?]+(?=[.!?](\s|$))", resumo):
-        yield False, achado.group(0).strip()
+    for achado in re.finditer(r"[^.!?]+[.!?](?=\s|$)", resumo):
+        frase = achado.group(0).strip()
+        if not frase.endswith("?"):
+            yield False, frase[:-1].strip()
 
 def serve_na_fala(frase):
     """Sem número, comparativo, marcação nem texto que o gate do Pro recusa."""
@@ -149,7 +161,9 @@ def trecho_quente(pasta, dia, cultura):
             except ValueError:
                 continue
             portal = str(item.get(campo) or "").split("·")[0].strip()
-            if not 0 <= idade <= 1 or not portal or ("." in portal and " " not in portal):
+            if "." in portal and " " not in portal:
+                portal = NOME_DO_HOST.get(portal.removeprefix("www."), "")
+            if not 0 <= idade <= 1 or not portal:
                 continue
             for e_titulo, frase in frases_inteiras(item):
                 if not serve_na_fala(frase):

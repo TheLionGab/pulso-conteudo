@@ -144,6 +144,20 @@ class EscreverEpisodio(unittest.TestCase):
         achado = escrever_episodio.trecho_quente(pasta, "2026-12-05", "soja")
         self.assertEqual(achado["trecho"], "Negócios com soja seguem lentos no porto")
 
+    def test_pergunta_nunca_vira_afirmacao_e_host_vira_nome(self):
+        pasta = Path(tempfile.mkdtemp())
+        (pasta / "fontes").mkdir()
+        (pasta / "fontes/portais-agro.json").write_text(json.dumps({"itens": [
+            {"portal": "Canal Rural", "titulo": "O preço da soja vai disparar?", "publicado_em": "2026-12-05",
+             "resumo": "Chegou a hora de vender a soja? Analistas divergem.", "assuntos": ["soja"]},
+        ]}), encoding="utf-8")
+        self.assertIsNone(escrever_episodio.trecho_quente(pasta, "2026-12-05", "soja"))
+        (pasta / "fontes/pulso-noticias.json").write_text(json.dumps({"artigos": [
+            {"fonte": "canalrural.com.br", "titulo": "Soja avança no porto nesta sexta", "publicado_em": "2026-12-05"},
+        ]}), encoding="utf-8")
+        achado = escrever_episodio.trecho_quente(pasta, "2026-12-05", "soja")
+        self.assertEqual((achado["portal"], achado["arquivo"]), ("Canal Rural", "fontes/pulso-noticias.json"))
+
 
 if __name__ == "__main__":
     unittest.main()
