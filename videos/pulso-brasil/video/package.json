@@ -8,10 +8,13 @@
   },
   "dependencies": {
     "@fontsource/inter": "5.2.8",
-    "@remotion/cli": "4.0.535",
+    "@remotion/cli": "4.0.547",
     "react": "19.1.0",
     "react-dom": "19.1.0",
-    "remotion": "4.0.535"
+    "remotion": "4.0.547"
+  },
+  "overrides": {
+    "ws": "8.23.0"
   },
   "devDependencies": {
     "@types/react": "19.1.0",
