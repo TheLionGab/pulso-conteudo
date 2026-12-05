@@ -6,6 +6,26 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "diario"))
+import escrever_episodio
+
+SEM_ACENTO = (r"(?i)\b(nao|preco|balcao|media|pregao|proximos|espaco|caminhao|referencia|comparacao|numero|"
+              r"praca|pracas|sintetica|sabado|terca|algodao)\b|\be ordem|\bleitura e de|\bainda ha\b|intervalo e ")
+
+
+def valores(item):
+    if isinstance(item, dict):
+        # id, tipo, clipe e cor são identificadores, não texto exibido
+        item = [v for k, v in item.items() if k not in ("id", "tipo", "clipe", "cor")]
+    if isinstance(item, list):
+        return [texto for v in item for texto in valores(v)]
+    return [item] if isinstance(item, str) else []
+
+
+def texto_publico(episodio):
+    campos = ("tema", "titulo", "cabecalho", "resumo", "legenda_instagram", "push", "cenas", "cta_final")
+    falas = [fala for _, fala, _ in episodio["roteiro"]]
+    return "\n".join(valores([episodio[c] for c in campos]) + falas)
 
 
 class EscreverEpisodio(unittest.TestCase):
@@ -36,6 +56,33 @@ class EscreverEpisodio(unittest.TestCase):
             [sys.executable, str(ROOT / "gates/g2_fala.py"), str(pasta)],
         ):
             subprocess.check_call(cmd, cwd=ROOT)
+        episodio = json.loads((pasta / "episodio.json").read_text(encoding="utf-8"))
+        self.assertEqual(episodio["tema"], "Preço do boi entre praças")
+        self.assertNotRegex(texto_publico(episodio), SEM_ACENTO)
+
+    def test_textos_publicos_com_acento_e_concordancia(self):
+        praca = {"localidade": "Sorriso", "valor": 130.0}
+        for cultura, tema, titulo in (
+            ("soja", "Preço da soja entre praças", "A saca varia entre praças"),
+            ("algodao", "Preço do algodão entre praças", "O preço varia entre praças"),
+        ):
+            pasta = Path(tempfile.mkdtemp())
+            (pasta / "fontes").mkdir()
+            (pasta / "fontes/pulso-mercado.json").write_text(json.dumps({
+                "data": "2026-12-04",
+                "resumo_pracas": {cultura: {"n_pracas": 3, "maior": praca,
+                                            "menor": {"localidade": "Sinop", "valor": 120.0}, "amplitude": 10.0}},
+            }), encoding="utf-8")
+            (pasta / "fontes/bcb-ptax.json").write_text(json.dumps({
+                "value": [{"cotacaoVenda": 5.5, "dataHoraCotacao": "2026-12-05 13:00:00"}],
+            }), encoding="utf-8")
+            # 2026-12-05 é sábado
+            episodio, _ = escrever_episodio.montar(pasta, "2026-12-05", [])
+            self.assertEqual((episodio["tema"], episodio["titulo"]), (tema, titulo))
+            self.assertTrue(episodio["cabecalho"].startswith("SÁBADO"))
+            texto = texto_publico(episodio)
+            self.assertNotRegex(texto, SEM_ACENTO)
+            self.assertNotRegex(texto, r"\ba preço|\bA preço")
 
 
 if __name__ == "__main__":
