@@ -8,6 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "gates"))
 from g2_fala import COMPARATIVOS
+from g_conteudo_pro import falhas_de_texto
 from g_repeticao import familia, grupo
 
 RODA = ["cambio", "soja", "gestao", "boi", "milho", "algodao", "insumo", "frete", "clima"]
@@ -49,10 +50,12 @@ def extenso_int(n):
 def extenso_reais(valor):
     cent = int(round(float(valor) * 100))
     reais, cents = divmod(cent, 100)
-    fala = extenso_int(reais) + (" real" if reais == 1 else " reais")
+    partes = []
+    if reais or not cents:
+        partes.append(extenso_int(reais) + (" real" if reais == 1 else " reais"))
     if cents:
-        fala += " e " + extenso_int(cents) + (" centavo" if cents == 1 else " centavos")
-    return fala
+        partes.append(extenso_int(cents) + (" centavo" if cents == 1 else " centavos"))
+    return " e ".join(partes)
 
 def reais_txt(valor):
     cent = int(round(float(valor) * 100))
@@ -79,6 +82,8 @@ def ler_historico(caminho):
 def por_data(item):
     return item["data"]
 
+AMPLITUDE_MINIMA = 1.0  # abaixo de R$ 1 entre praças não há o que contar
+
 def escolher(mercado, dia, linhas):
     data = dt.date.fromisoformat(dia)
     recentes = [item for item in linhas if dt.date.fromisoformat(item["data"]) <= data]
@@ -94,7 +99,7 @@ def escolher(mercado, dia, linhas):
         if not cultura or nome in bloqueados:
             continue
         bloco = resumo.get(cultura) or {}
-        if bloco.get("n_pracas", 0) < 3 or "amplitude" not in bloco:
+        if bloco.get("n_pracas", 0) < 3 or bloco.get("amplitude", 0) < AMPLITUDE_MINIMA:
             continue
         if cultura + "-pracas-mt" in familias:
             continue
@@ -115,35 +120,51 @@ def cotacao_ultima(pasta):
             item = candidato
     return item["cotacaoVenda"], dia_cotacao(item), pontos.index(item)
 
-def trecho_quente(pasta, dia, cultura):
-    """Título inteiro (nunca cortado) de notícia de hoje ou da véspera, de preferência do produto do episódio.
+FONTES_NOTICIA = (("fontes/portais-agro.json", "itens", "portal"), ("fontes/pulso-noticias.json", "artigos", "fonte"))
+RAIZ_PRODUTO = {"soja": r"\bsoja\b", "milho": r"\bmilho\b", "boi": r"\b(boi|arroba|pecu[aá]ri\w+)\b", "algodao": r"\balgod[aã]o\b"}
 
-    Só serve título sem número e sem comparativo: o G2 e o ritmo reprovariam a fala.
-    """
-    caminho = pasta / "fontes/portais-agro.json"
-    if not caminho.is_file():
-        return None
+def frases_inteiras(item):
+    """Título e frases completas do resumo; nada é cortado no meio."""
+    yield True, " ".join(str(item.get("titulo") or "").split()).rstrip(" .!?:;")
+    resumo = " ".join(str(item.get("resumo") or "").split())
+    for achado in re.finditer(r"[^.!?]+(?=[.!?](\s|$))", resumo):
+        yield False, achado.group(0).strip()
+
+def serve_na_fala(frase):
+    """Sem número, comparativo, marcação nem texto que o gate do Pro recusa."""
+    if not 4 <= len(frase.split()) <= 22 or re.search(r"\d|[*{}|\[\]]", frase) or COMPARATIVOS.search(frase):
+        return False
+    return not falhas_de_texto({"legenda_instagram": "Segundo o portal: %s." % frase})
+
+def trecho_quente(pasta, dia, cultura):
+    """Frase inteira de notícia de hoje ou da véspera, ligada ao produto ou, na falta, ao mercado."""
     hoje = dt.date.fromisoformat(dia)
     candidatos = []
-    for ordem, item in enumerate(ler(caminho).get("itens") or []):
-        try:
-            idade = (hoje - dt.date.fromisoformat(str(item.get("publicado_em", ""))[:10])).days
-        except ValueError:
+    for rel, chave, campo in FONTES_NOTICIA:
+        if not (pasta / rel).is_file():
             continue
-        titulo = " ".join(str(item.get("titulo") or "").split()).rstrip(" .!?:;")
-        if not 0 <= idade <= 1 or not item.get("portal") or not 4 <= len(titulo.split()) <= 22:
-            continue
-        if re.search(r"\d|[*{}|\[\]]", titulo) or COMPARATIVOS.search(titulo):
-            continue
-        assuntos = item.get("assuntos") or []
-        # o produto do episódio no título vale mais que só no resumo
-        no_titulo = {"algodao": "algod"}.get(cultura, cultura) in titulo.casefold()
-        peso = (0 if no_titulo else 1 if cultura in assuntos or CULTURA_TXT.get(cultura) in assuntos else 2)
-        portal = str(item["portal"]).split("·")[0].strip()
-        candidatos.append((peso, idade, ordem, {"portal": portal, "trecho": titulo, "idade": idade}))
+        for item in ler(pasta / rel).get(chave) or []:
+            try:
+                idade = (hoje - dt.date.fromisoformat(str(item.get("publicado_em", ""))[:10])).days
+            except ValueError:
+                continue
+            portal = str(item.get(campo) or "").split("·")[0].strip()
+            if not 0 <= idade <= 1 or not portal or ("." in portal and " " not in portal):
+                continue
+            for e_titulo, frase in frases_inteiras(item):
+                if not serve_na_fala(frase):
+                    continue
+                if re.search(RAIZ_PRODUTO[cultura], frase.casefold()):
+                    peso = 0
+                elif "mercado" in (item.get("assuntos") or []):
+                    peso = 1
+                else:
+                    continue
+                candidatos.append((peso, idade, not e_titulo, len(candidatos),
+                                   {"portal": portal, "trecho": frase, "idade": idade, "arquivo": rel}))
     if not candidatos:
         return None
-    return min(candidatos, key=lambda c: c[:3])[3]
+    return min(candidatos, key=lambda c: c[:4])[4]
 
 def media_estado(mercado, cultura):
     """(atual, anterior, data anterior) do indicador IMEA de Mato Grosso; None sem os dois pregões."""
@@ -166,13 +187,13 @@ def linha_isenta(ident, numero, descricao, caminho, motivo, data):
 # frases de apoio (sem número): entram, nesta ordem, só enquanto o roteiro estiver curto para 60–90 s
 APOIO = [
     ("conta", "Compare pelo que sobra no bolso, não pelo número anunciado."),
-    ("lote", "É dinheiro que muda de um lugar para outro, antes de entrar frete, prazo e desconto do comprador."),
+    ("lote", "Essa conta ainda não tira frete, prazo nem desconto do comprador."),
     ("estado", "Esse número serve de referência, mas não é o preço de nenhuma porteira."),
-    ("porque", "A média do Estado esconde essa distância."),
+    ("porque", "Olhe a sua praça, e não só o número do Estado."),
     ("pracas", "São duas realidades dentro do mesmo Estado, no mesmo dia e para o mesmo produto."),
     ("conta", "Vale ligar para mais de um comprador e anotar cada proposta lado a lado."),
-    ("porque", "Por isso a referência que importa é a da região onde você entrega a produção."),
-    ("lote", "Em volumes maiores, essa conta cresce na mesma proporção, e merece atenção antes da assinatura."),
+    ("porque", "Anote o valor dela no dia em que for negociar, junto com a data."),
+    ("lote", "Em volumes grandes, essa conta cresce na mesma proporção, e merece atenção antes da assinatura."),
 ]
 PALAVRAS_ALVO = 212  # o fecho soma 11; a faixa do episodio.py é 190–235
 
@@ -203,11 +224,10 @@ def montar(pasta, dia, linhas):
     data = dt.date.fromisoformat(dia)
     dado = dt.date.fromisoformat(data_dado)
     dado_curto = dado.strftime("%d/%m")
-    semana_dado = SEMANA[dado.weekday()]
     nome, unidade, lote, lote_fala = PRODUTO[cultura]
     pracas_n = bloco.get("n_pracas")
     valor_lote = round(amplitude * lote, 2)
-    separa = "separa" if int(round(amplitude * 100)) < 200 else "separam"
+    separa = "separa" if int(round(amplitude * 100)) == 100 else "separam"
     titulo = "%s %s %s em MT" % (reais_txt(amplitude), separa, nome)
     txt_amp, txt_alta, txt_baixa = reais_txt(amplitude), reais_txt(alta["valor"]), reais_txt(baixa["valor"])
     txt_lote = reais_txt(valor_lote)
@@ -224,11 +244,9 @@ def montar(pasta, dia, linhas):
     cena("intro", "%s: %s por %s %s duas praças." % (nome[2:].capitalize(), marcado(amplitude), unidade, separa),
          {"tipo": "gancho_numero", "fonte": fonte, "chamada": "PRAÇAS DE MT", "titulo": titulo,
           "numero": txt_amp, "rotulo": "POR %s ENTRE DUAS PRAÇAS" % unidade.upper()})
-    cena("pracas", "Em %s, a %s está em %s. Já em %s, sai por %s. É o indicador do IMEA desta %s."
+    cena("pracas", "Em %s, a %s está em %s. Já em %s, sai por %s. É o indicador do IMEA do {dia %d|dia %s}."
          % (alta["localidade"], unidade, marcado(alta["valor"]), baixa["localidade"], marcado(baixa["valor"]),
-            semana_dado) if dado.weekday() < 5 else
-         "Em %s, a %s está em %s. Já em %s, sai por %s. É o último indicador do IMEA."
-         % (alta["localidade"], unidade, marcado(alta["valor"]), baixa["localidade"], marcado(baixa["valor"])),
+            dado.day, "primeiro" if dado.day == 1 else extenso_int(dado.day)),
          {"tipo": "cards", "fonte": fonte, "chamada": "AS DUAS PONTAS", "titulo": "Mesmo produto, outra praça",
           "itens": [{"titulo": alta["localidade"], "numero": txt_alta, "rotulo": "POR %s" % unidade.upper(), "cor": "verde"},
                     {"titulo": baixa["localidade"], "numero": txt_baixa, "rotulo": "POR %s" % unidade.upper(), "cor": "cinza"}]})
@@ -246,16 +264,16 @@ def montar(pasta, dia, linhas):
                         {"titulo": "Pregão anterior", "numero": reais_txt(anterior), "cor": "cinza"}]})
     if quente:
         quando = "hoje" if quente["idade"] == 0 else "ontem"
-        cena("noticia", "Segundo o %s, %s: %s." % (quente["portal"], quando, quente["trecho"]),
+        cena("noticia", "Segundo %s %s, %s: %s." % ("a" if quente["portal"].startswith("Agência") else "o", quente["portal"], quando, quente["trecho"]),
              {"tipo": "cards", "fonte": "%s · %s" % (quente["portal"], (data - dt.timedelta(days=quente["idade"])).strftime("%d/%m/%Y")),
               "chamada": "NOTÍCIA DE %s" % quando.upper(), "titulo": "O que saiu no portal",
               "itens": [{"titulo": quente["trecho"], "rotulo": quente["portal"].upper(), "cor": "ouro"}]})
-    cena("porque", "Por que muda tanto de uma cidade para outra? A distância até quem compra, o custo do caminhão,"
-         " a oferta na região e a disputa entre compradores pesam na formação de cada praça.",
-         {"tipo": "cards", "fonte": "Fatores usuais de formação de praça.", "chamada": "ENTENDA",
-          "titulo": "O que pesa em cada praça",
-          "itens": [{"titulo": "Distância e custo do frete", "cor": "verde"},
-                    {"titulo": "Oferta e disputa na região", "cor": "cinza"}]})
+    cena("porque", "E de onde vem essa distância? A diferença entre praças pode incluir frete e logística."
+         " O indicador mostra o preço de cada cidade, mas não separa quanto é cada parte."
+         " Por isso a sua conta começa pela praça onde você entrega a produção.",
+         {"tipo": "cards", "fonte": "IMEA é indicador, não preço de balcão.", "chamada": "ENTENDA",
+          "titulo": "Pode pesar na praça",
+          "itens": [{"titulo": "Frete", "cor": "verde"}, {"titulo": "Logística", "cor": "cinza"}]})
     cena("conta", "Antes de fechar negócio, faça a conta completa. Pegue o preço da sua praça, tire o frete"
          " e os descontos, e confira o prazo de pagamento."
          " Isso não é recomendação de venda: é informação para você decidir.",
@@ -326,7 +344,7 @@ def montar(pasta, dia, linhas):
         "derivados": [{"id": "lote", "valor": valor_lote, "formula": "A * %d" % lote, "de": ["intervalo"]}],
     }
     if quente:
-        dossie["afirmacoes"] = [{"id": "noticia", "snapshot": "fontes/portais-agro.json", "trecho_literal": quente["trecho"], "portal": quente["portal"]}]
+        dossie["afirmacoes"] = [{"id": "noticia", "snapshot": quente["arquivo"], "trecho_literal": quente["trecho"], "portal": quente["portal"]}]
     return episodio, dossie
 
 def escrever(pasta, dia, historico_path):

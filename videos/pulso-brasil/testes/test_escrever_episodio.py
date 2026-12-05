@@ -123,6 +123,27 @@ class EscreverEpisodio(unittest.TestCase):
         self.assertEqual(escrever_episodio.extenso_reais(1455), "mil quatrocentos e cinquenta e cinco reais")
         self.assertEqual(escrever_episodio.reais_txt(10550), "R$ 10.550")
 
+    def test_frases_de_apoio_passam_no_gate_de_fala(self):
+        for _, frase in escrever_episodio.APOIO:
+            self.assertIsNone(escrever_episodio.COMPARATIVOS.search(frase), frase)
+
+    def test_centavos_e_diferenca_irrisoria(self):
+        self.assertEqual(escrever_episodio.extenso_reais(0.5), "cinquenta centavos")
+        mercado = {"resumo_pracas": {"soja": {"n_pracas": 22, "amplitude": 0.0}}}
+        self.assertEqual(escrever_episodio.escolher(mercado, "2026-12-05", []), (None, None))
+
+    def test_noticia_recusa_pro_e_fora_do_assunto_e_usa_o_resumo(self):
+        pasta = Path(tempfile.mkdtemp())
+        (pasta / "fontes").mkdir()
+        (pasta / "fontes/portais-agro.json").write_text(json.dumps({"itens": [
+            {"portal": "Canal Rural", "titulo": "Inscrições para curso de apicultura começam no Pará",
+             "publicado_em": "2026-12-05", "assuntos": ["safra"]},
+            {"portal": "Canal Rural", "titulo": "Soja sobe 2% em Chicago", "publicado_em": "2026-12-05",
+             "resumo": "Negócios com soja seguem lentos no porto. Fim.", "assuntos": ["soja"]},
+        ]}), encoding="utf-8")
+        achado = escrever_episodio.trecho_quente(pasta, "2026-12-05", "soja")
+        self.assertEqual(achado["trecho"], "Negócios com soja seguem lentos no porto")
+
 
 if __name__ == "__main__":
     unittest.main()
