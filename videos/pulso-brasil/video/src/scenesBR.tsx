@@ -1,7 +1,7 @@
 import React from 'react';
 import { C, Camada, FONT, ate, clamp01, pathDe, pop, prog } from './lib';
 import { MapaBR } from './MapaBR';
-import { BEAT, LogoMarca, TOPO_CENA } from './chrome';
+import { ALTURA_CENA, BEAT, LogoMarca, TOPO_CENA } from './chrome';
 import type { Cena, Janela, Tom } from './tipos';
 
 const GREEN = '#34D399';
@@ -11,7 +11,8 @@ const cores: Record<Tom, string> = { verde: GREEN, ouro: GOLD, azul: BLUE, cinza
 const box: React.CSSProperties = { background: 'linear-gradient(150deg,rgba(15,27,25,.96),rgba(7,14,18,.95))', border: '2px solid rgba(148,163,184,.35)', borderRadius: 32, padding: '26px 32px', boxShadow: '0 22px 70px rgba(0,0,0,.4)' };
 const label: React.CSSProperties = { fontFamily: FONT, fontWeight: 800, fontSize: 28, letterSpacing: 2, color: C.muted, textTransform: 'uppercase' };
 const headline: React.CSSProperties = { fontFamily: FONT, fontWeight: 900, fontSize: 72, lineHeight: 1.07, letterSpacing: -1.5, color: C.text };
-const note: React.CSSProperties = { fontFamily: FONT, fontWeight: 600, fontSize: 26, lineHeight: 1.35, color: '#B7C6D3', textAlign: 'center' };
+/** DESIGN.md regra 8: fonte e data numa linha só, em C.muted. */
+const fonteLinha: React.CSSProperties = { fontFamily: FONT, fontWeight: 600, fontSize: 24, lineHeight: 1.3, color: C.muted, textAlign: 'center', whiteSpace: 'pre-line' /* episódio antigo com 2 linhas não perde a ressalva */ };
 const linhas: React.CSSProperties = { whiteSpace: 'pre-line' };
 const texto: React.CSSProperties = { fontFamily: FONT, lineHeight: 1.3, ...linhas };
 
@@ -121,18 +122,19 @@ const Conteudo: React.FC<ConteudoProps> = ({ dados, t, inicio, cta }) => {
       const { zero, w } = larguras(dados.itens);
       return <>
         <Titulo {...dados} cor={GREEN} />
-        <div style={{ ...box, marginTop: 32 }}>
+        <div style={{ ...box, marginTop: 20, padding: '20px 32px' }}>
           {dados.itens.map((item, i) => {
             const cor = cores[item.cor ?? (i === 0 ? 'cinza' : 'verde')];
-            return <div key={i} style={i === 0 ? undefined : { borderTop: '2px solid rgba(148,163,184,.25)', marginTop: 34, paddingTop: 26 }}>
-              <div style={{ ...label, fontSize: 30, color: cor }}>{item.rotulo}</div>
-              <Numero valor={item.numero} tamanho={i === 0 ? 110 : 132} cor={cor} margem="12px 0 18px" />
+            // DESIGN.md regras 5 e 6: número de 150 px e espaços curtos, para 2 itens caberem sem encolher.
+            return <div key={i} style={i === 0 ? undefined : { borderTop: '2px solid rgba(148,163,184,.25)', marginTop: 18, paddingTop: 14 }}>
+              <div style={{ ...label, fontSize: 28, color: cor }}>{item.rotulo}</div>
+              <Numero valor={item.numero} tamanho={150} cor={cor} margem="0 0 8px" />
               <Bar value={w[i]} zero={zero} color={cor} k={prog(t, inicio + 0.25 + 0.35 * i, 0.7)} />
             </div>;
           })}
           {zero === 50 && <div style={{ ...label, fontSize: 22, display: 'flex', justifyContent: 'space-between', marginTop: 12 }}><span>◀ CAIU</span><span>0</span><span>SUBIU ▶</span></div>}
         </div>
-        <div style={{ ...texto, fontWeight: 800, fontSize: 40, color: GREEN, textAlign: 'center', marginTop: 26 }}>{dados.nota}</div>
+        <div style={{ ...texto, fontWeight: 800, fontSize: 36, color: GREEN, textAlign: 'center', marginTop: 16 }}>{dados.nota}</div>
       </>;
     }
     case 'mapa_regioes':
@@ -183,13 +185,31 @@ const Conteudo: React.FC<ConteudoProps> = ({ dados, t, inicio, cta }) => {
   }
 };
 
+/** DESIGN.md regra 6: o conteúdo da cena acaba acima da faixa da legenda. Se passar, a cena inteira
+ * encolhe (de cima para baixo) até caber; nunca invade a legenda nem é cortada. */
+const Encaixe: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const ref = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.transform = 'none';
+    const k = Math.min(1, ALTURA_CENA / Math.max(1, el.scrollHeight));
+    el.style.transform = `scale(${k})`;
+  });
+  return <div ref={ref} style={{ transformOrigin: '50% 0%' }}>{children}</div>;
+};
+
 export const CenaBR: React.FC<{ dados: Cena; t: number; janela: Janela; primeira: boolean; cta: string }> =
   ({ dados, t, janela, primeira, cta }) => (
-    <Camada t={t} de={primeira ? -0.5 : janela.s - 0.15} ate={janela.e + (dados.tipo === 'fecho_app' ? 0.2 : 0)}
-      fin={primeira ? 0.2 : 0.25} fout={0.2} dy={primeira ? 0 : 24}>
+    // DESIGN.md regra 7: a cena só entra quando a anterior já saiu (sai em [e-0,2; e], entra em [s; s+0,2]):
+    // nunca dois conjuntos de números visíveis juntos.
+    <Camada t={t} de={primeira ? -0.5 : janela.s} ate={janela.e + (dados.tipo === 'fecho_app' ? 0.2 : 0)}
+      fin={0.2} fout={0.2} dy={primeira ? 0 : 24}>
       <div style={{ position: 'absolute', left: 58, right: 58, top: TOPO_CENA, color: C.text }}>
-        <Conteudo dados={dados} t={t} inicio={janela.s} cta={cta} />
-        {dados.fonte && <div style={{ ...note, ...linhas, marginTop: 24 }}>{dados.fonte}</div>}
+        <Encaixe>
+          <Conteudo dados={dados} t={t} inicio={janela.s} cta={cta} />
+          {dados.fonte && <div style={{ ...fonteLinha, marginTop: 16 }}>{dados.fonte}</div>}
+        </Encaixe>
       </div>
     </Camada>
   );

@@ -18,6 +18,10 @@ vazia ou com erro, a fonte é pulada e a coleta segue; só PTAX e IMEA derrubam 
   pulso-insumos.json/.sql      cotacoes.v_insumos_precos_vigentes (insumos, Conab MT) com a variação.
   pulso-noticias.json/.sql     noticias.artigos das últimas 72 h (manchetes).
   inmet-avisos.json/.consulta.txt  avisos ativos do INMET com município de MT (API pública do INMET).
+  pulso-chuva.json/.sql        previsão de chuva dos 7 dias (agromet.chuva_ensemble_municipio) por região imediata
+                               do IBGE: mediana por dia, dias de janela e 1º dia de chuva forte.
+  portais-agro.json/.consulta.txt  título, resumo e link dos últimos 3 dias nos feeds RSS públicos de portais do agro
+                               (lista fixa em FEEDS_PORTAIS): o "por quê" que o portal atribui, citado como afirmação.
 E a trava (--trava, FORA da pasta do dia, onde o modelo não escreve): sha256 dos arquivos obrigatórios e dos
 opcionais que foram gravados. O --conferir reprova se algum mudou ou sumiu, ou se fontes/ ganhou qualquer
 arquivo (nem link simbólico).
@@ -27,7 +31,10 @@ Ambiente: SUPABASE_SERVICE_ROLE_KEY (obrigatória; nunca impressa nem gravada) e
 Saída: 0 coletou; 3 sem dado novo para episódio (grava sem-episodio.txt com o motivo); 1 erro.
 """
 import datetime as dt
+import email.utils
 import hashlib
+import html
+import http.client
 import json
 import os
 import re
@@ -35,8 +42,10 @@ import sys
 import time
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
+import xml.etree.ElementTree as ET
+import zlib
 
 URL_PADRAO = "https://jgsmgvplwhisapvuqcji.supabase.co"
 PTAX = ("https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/"
@@ -51,6 +60,8 @@ OPCIONAIS = {
     "insumos": ("fontes/pulso-insumos.json", "fontes/pulso-insumos.sql"),
     "noticias": ("fontes/pulso-noticias.json", "fontes/pulso-noticias.sql"),
     "inmet": ("fontes/inmet-avisos.json", "fontes/inmet-avisos.consulta.txt"),
+    "chuva": ("fontes/pulso-chuva.json", "fontes/pulso-chuva.sql"),
+    "portais": ("fontes/portais-agro.json", "fontes/portais-agro.consulta.txt"),
 }
 ARQUIVOS_OPCIONAIS = tuple(a for par in OPCIONAIS.values() for a in par)
 CONHECIDOS = frozenset(ARQUIVOS) | frozenset(ARQUIVOS_OPCIONAIS)
@@ -93,7 +104,7 @@ def baixar(url, cabecalhos=None, tentativas=3, espera=30):
             ultimo = f"{categoria} {e.read().decode(errors='replace')[:200]}"
             if 400 <= e.code < 500 and e.code != 429:
                 break
-        except (URLError, TimeoutError, OSError) as e:
+        except (URLError, TimeoutError, OSError, http.client.HTTPException) as e:  # IncompleteRead: corpo cortado
             ultimo = categoria = type(e).__name__
         if n + 1 < tentativas:
             time.sleep(espera)
@@ -495,8 +506,251 @@ def coletar_inmet(ctx):
     return dados, consulta
 
 
+CHUVA_SECA_MM = 2.0  # mediana do dia abaixo disso: dia de janela (pouca chuva para lavar a aplicação)
+CHUVA_FORTE_MM = 10.0  # mediana do dia a partir disso: chuva que para a máquina
+CHUVA_IDADE_MAX = 2  # rodada do ensemble com mais de 2 dias não é previsão da semana
+
+
+DIAS_SEMANA = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")
+
+
+def mediana(valores):
+    v = sorted(valores)
+    meio = len(v) // 2
+    return round(v[meio] if len(v) % 2 else (v[meio - 1] + v[meio]) / 2, 1)
+
+
+def resumir_chuva(ensemble, regioes, dia):
+    """Previsão de chuva dos 7 dias por região imediata do IBGE (Sorriso, Rondonópolis...): a mediana dos
+    municípios de cada dia, os dias de janela e o 1º dia de chuva forte. Conta determinística, sem modelo."""
+    por_regiao, rodadas, vistos = {}, set(), set()
+    # Mais de uma rodada por município: só a mais recente entra.
+    for l in sorted(ensemble, key=lambda l: str(l.get("rodada")), reverse=True):
+        regiao = regioes.get(str(l.get("ibge")))
+        dias = l.get("dias") if isinstance(l.get("dias"), list) else []
+        if not regiao or not dias or str(l.get("ibge")) in vistos:
+            continue
+        vistos.add(str(l.get("ibge")))
+        rodadas.add(str(l.get("rodada"))[:10])
+        mun = por_regiao.setdefault(regiao, {})
+        mun[str(l["ibge"])] = {str(d["dia"])[:10]: float(d["p50_mm"]) for d in dias
+                               if isinstance(d, dict) and d.get("dia") and d.get("p50_mm") is not None}
+    if not por_regiao:
+        raise SemFonte("ensemble de chuva sem município de MT com região")
+    rodada = max(rodadas)
+    if (dt.date.fromisoformat(dia) - dt.date.fromisoformat(rodada)).days > CHUVA_IDADE_MAX:
+        raise SemFonte(f"rodada do ensemble de {rodada}, velha para a semana de {dia}")
+    saida, forte_por_dia = {}, {}
+    for regiao, mun in sorted(por_regiao.items()):
+        datas = sorted({d for serie in mun.values() for d in serie if d >= dia})
+        serie = {}
+        for d in datas:
+            valores = [s[d] for s in mun.values() if d in s]
+            serie[d] = {"p50_mediana_mm": mediana(valores), "municipios": len(valores),
+                        "municipios_ate_2mm": sum(v < CHUVA_SECA_MM for v in valores),
+                        "municipios_10mm_ou_mais": sum(v >= CHUVA_FORTE_MM for v in valores)}
+        fortes = [d for d, s in serie.items() if s["p50_mediana_mm"] >= CHUVA_FORTE_MM]
+        for d in fortes[:1]:
+            forte_por_dia[d] = forte_por_dia.get(d, 0) + 1
+        saida[regiao] = {"municipios": len(mun), "dias": serie,
+                         "dias_janela": sum(s["p50_mediana_mm"] < CHUVA_SECA_MM for s in serie.values()),
+                         "primeiro_dia_chuva_forte": fortes[0] if fortes else None,
+                         "soma_7d_mediana_mm": round(sum(s["p50_mediana_mm"] for s in serie.values()), 1)}
+    datas = sorted({d for r in saida.values() for d in r["dias"]})
+    return {"rodada": rodada, "dias_semana": {d: DIAS_SEMANA[dt.date.fromisoformat(d).weekday()] for d in datas},
+            "total_regioes": len(saida), "total_municipios": sum(r["municipios"] for r in saida.values()),
+            "regioes_por_primeiro_dia_chuva_forte": dict(sorted(forte_por_dia.items())),
+            "regioes_sem_chuva_forte_na_semana": sum(r["primeiro_dia_chuva_forte"] is None for r in saida.values()),
+            "regioes": saida}
+
+
+def coletar_chuva(ctx):
+    """Previsão de chuva por ensemble (agromet do app) dos municípios de MT, agregada por região imediata."""
+    q_ens = f"chuva_ensemble_municipio?select=ibge,rodada,dias&uf=eq.MT&limit={LIMITE_LINHAS}"
+    q_reg = f"cidade_regiao?select=ibge_code,regiao_imediata_nome&uf=eq.MT&limit={LIMITE_LINHAS}"
+    ensemble = ctx.ler_completo(q_ens, "agromet")
+    regioes = {str(l["ibge_code"]).strip(): str(l["regiao_imediata_nome"]) for l in ctx.ler_completo(q_reg, "cotacoes")
+               if l.get("ibge_code") and l.get("regiao_imediata_nome")}
+    resumo = resumir_chuva(ensemble, regioes, ctx.dia)
+    sql = ["select e.ibge, e.rodada, e.dias, c.regiao_imediata_nome from agromet.chuva_ensemble_municipio e "
+           "join cotacoes.cidade_regiao c on c.ibge_code = e.ibge where e.uf = 'MT'"]
+    dados = {"consulta_em": agora_utc(), "dia": ctx.dia,
+             "origem": "Pulso do Campo, agromet.chuva_ensemble_municipio (previsão por ensemble, mediana p50 por município) "
+                       "e cotacoes.cidade_regiao (região imediata do IBGE), só leitura por REST",
+             "modelo": "ECMWF IFS ENS 0,25°, 51 membros (ECMWF, CC BY 4.0)",
+             "modelo_url": "https://www.ecmwf.int/en/forecasts/datasets/open-data",
+             "regra": f"por região e dia, a mediana do p50 dos municípios; janela = mediana abaixo de {CHUVA_SECA_MM:g} mm; "
+                      f"chuva forte = mediana de {CHUVA_FORTE_MM:g} mm ou mais. É previsão, não certeza.",
+             **resumo, "sql": sql}
+    return dados, texto_consulta("agromet.chuva_ensemble_municipio + cotacoes.cidade_regiao", sql,
+                                 [f"GET (Accept-Profile: agromet) {ctx.base}/rest/v1/{q_ens}",
+                                  f"GET (Accept-Profile: cotacoes) {ctx.base}/rest/v1/{q_reg}"])
+
+
+# Feeds RSS/Atom públicos (lista fechada: nada de URL vinda de dado). Nome "Marca · Seção": a marca é o que a fala
+# diz ("segundo o Canal Rural") e vai em `portal`; a seção fica em `secao`. Todos lidos e com item do dia em 03/12/2026.
+FEEDS_PORTAIS = (
+    ("Canal Rural", "https://www.canalrural.com.br/feed/"),
+    ("Canal Rural · Agricultura", "https://www.canalrural.com.br/agricultura/feed/"),
+    ("Canal Rural · Pecuária", "https://www.canalrural.com.br/pecuaria/feed/"),
+    ("Canal Rural · Economia", "https://www.canalrural.com.br/economia/feed/"),
+    ("Agência Brasil · Economia", "https://agenciabrasil.ebc.com.br/rss/economia/feed.xml"),
+    # Boi, soja Cepea/Paranaguá, China e câmbio com o "por quê" no subtítulo; responde em gzip mesmo sem pedir.
+    ("Globo Rural", "https://globorural.globo.com/rss/globorural/"),
+    ("Notícias Agrícolas", "https://www.noticiasagricolas.com.br/noticias.rss"),
+    ("Agrolink", "https://www.agrolink.com.br/rss/noticias.rss"),
+    ("Safras & Mercado", "https://safras.com.br/feed/"),
+    ("Mais Soja", "https://maissoja.com.br/feed/"),
+    ("AgFeed", "https://agfeed.com.br/feed/"),
+    ("Portal do Agronegócio", "https://www.portaldoagronegocio.com.br/feed"),
+    ("Compre Rural", "https://www.comprerural.com/feed/"),
+)
+# Sem feed público em 03/12/2026: Cepea, Conab, Embrapa, Imea e Cultivar. Broadcast (só coluna de opinião) e
+# InfoMoney (1 item em 4 dias) ficam de fora.
+PORTAIS_DIAS = 3  # itens publicados até 3 dias antes do Dia
+PORTAIS_POR_FEED = 8  # itens do assunto do produtor por feed
+PORTAIS_MAX = 60  # no arquivo, os mais quentes e relevantes primeiro
+PORTAIS_RESUMO_MAX = 600
+PORTAIS_BYTES_MAX = 2_000_000
+# Assunto do produtor de MT (a roda da pauta). Item sem nenhum fica fora: "décimo terceiro" e "IA e empregos" não
+# viram notícia quentinha que o episódio teria de citar.
+ASSUNTOS_PORTAIS = {
+    "soja": r"\bsoja",
+    "milho": r"\bmilho",
+    "boi": r"\bboi\b|\barroba|pecu[áa]ri|bovin|\bgado\b|\bcarne bovina",
+    "algodão": r"algod[ãa]o",
+    "câmbio": r"d[óo]lar|c[âa]mbio|\bptax",
+    "insumo": r"fertiliz|\badubo|defensiv|\binsumo|\bsemente|\bdiesel|\bureia\b|pot[áa]ssio",
+    "frete": r"\bfrete|log[íi]stic|\bportos?\b(?! alegre)|ferrovi|rodovi|armazenag",
+    "clima": r"\bchuvas?\b|\bclima|el ni[ñn]o|la ni[ñn]a|\bseca\b|estiagem|\bgeada|tempestade|\binmet\b",
+    # Sem "preço" solto (gasolina, ovo) nem "importa" solto ("importante"): preço do agro já cai na cultura.
+    "mercado": r"\bexporta[çcdr]|\bimporta[çcdr]|\bchina\b|chicago|\bcbot\b|\bcepea\b|\bimea\b|\bconab\b",
+    "safra": r"\bsafra|colheita|plantio|semeadura|produtividade|lavoura|ferrugem|cigarrinha|\bpraga",
+    "crédito": r"cr[ée]dito rural|plano safra|\bjuros\b|\bselic\b|financiamento (?:rural|agr)|recupera[çc][ãa]o judicial",
+}
+MT = (r"mato grosso\b(?! do sul)|\bmt\b|cuiab[áa]|\bsorriso\b|\bsinop\b|rondon[óo]polis|lucas do rio verde"
+      r"|primavera do leste|nova mutum|campo verde|sapezal|querência")
+
+
+def _assuntos(texto):
+    t = texto.casefold()
+    return [a for a, padrao in ASSUNTOS_PORTAIS.items() if re.search(padrao, t)]
+
+
+def _palavras_titulo(titulo):
+    return {p for p in re.findall(r"\w{4,}", titulo.casefold())}
+
+
+def _ranquear(itens):
+    """Repercussão = quantos outros portais deram a mesma matéria (título parecido); relevância soma assuntos,
+    MT e repercussão. Ordem: mais recente primeiro e, no mesmo dia, mais relevante."""
+    palavras = [_palavras_titulo(i["titulo"]) for i in itens]
+    for i, item in enumerate(itens):
+        outros = {itens[j]["portal"] for j in range(len(itens)) if j != i and itens[j]["portal"] != item["portal"]
+                  and palavras[i] and len(palavras[i] & palavras[j]) / len(palavras[i] | palavras[j]) >= 0.5}
+        item["repercussao"] = len(outros)
+        item["relevancia"] = len(item["assuntos"]) + 2 * item["mt"] + 2 * item["repercussao"]
+    itens.sort(key=lambda i: (i["publicado_em"], i["relevancia"], i["portal"]), reverse=True)
+    return itens[:PORTAIS_MAX]
+
+
+def _texto_limpo(valor, maximo):
+    """Texto de feed sem HTML, sem aspas duplas nem barra invertida (a citação literal tem de achar o trecho no
+    JSON gravado, onde aspas e barra viram escape) e numa linha só."""
+    t = html.unescape(re.sub(r"<[^>]+>", " ", html.unescape(str(valor or ""))))
+    t = " ".join(t.replace('"', "'").replace("\\", " ").replace("“", "'").replace("”", "'").split())
+    t = re.sub(r"\s*O post .{0,300}? apareceu primeiro em .{0,80}$", "", t)  # rodapé do WordPress (Canal Rural)
+    if len(t) > maximo:
+        t = t[:maximo].rsplit(" ", 1)[0] + " …"
+    return t
+
+
+def _data_item(valor):
+    valor = str(valor or "").strip()
+    if not valor:
+        return None
+    try:
+        return email.utils.parsedate_to_datetime(valor).date()
+    except (TypeError, ValueError, IndexError):
+        pass
+    try:
+        return dt.datetime.fromisoformat(valor.replace("Z", "+00:00")).date()
+    except ValueError:
+        return None
+
+
+def _itens_feed(corpo):
+    """(título, resumo, link, data) de RSS 2.0 ou Atom, sem DTD nem entidade externa."""
+    if corpo[:2] == b"\x1f\x8b":  # gzip sem Content-Encoding pedido (Globo Rural); teto antes de abrir tudo
+        d = zlib.decompressobj(16 + zlib.MAX_WBITS)
+        corpo = d.decompress(corpo, PORTAIS_BYTES_MAX + 1)
+    if len(corpo) > PORTAIS_BYTES_MAX or b"<!DOCTYPE" in corpo[:2000].upper() or b"<!ENTITY" in corpo:
+        raise SemFonte("feed fora do formato")
+    raiz = ET.fromstring(corpo)
+    atom = "{http://www.w3.org/2005/Atom}"
+    for item in raiz.iter("item"):
+        yield (item.findtext("title"), item.findtext("description"), item.findtext("link"),
+               item.findtext("pubDate") or item.findtext("{http://purl.org/dc/elements/1.1/}date"))
+    for item in raiz.iter(f"{atom}entry"):
+        link = item.find(f"{atom}link")
+        yield (item.findtext(f"{atom}title"), item.findtext(f"{atom}summary") or item.findtext(f"{atom}content"),
+               link.get("href") if link is not None else None, item.findtext(f"{atom}updated") or item.findtext(f"{atom}published"))
+
+
+def coletar_portais(ctx, feeds=None):
+    """Título, resumo e link dos últimos PORTAIS_DIAS dias de cada feed da lista fixa. Feed que falha é pulado."""
+    feeds = FEEDS_PORTAIS if feeds is None else feeds
+    dia, inicio = dt.date.fromisoformat(ctx.dia), dt.date.fromisoformat(ctx.dias_antes(PORTAIS_DIAS))
+    itens, estados, vistos = [], {}, set()
+    for nome, url in feeds:
+        host = urlsplit(url).hostname or ""
+        portal, _, secao = (p.strip() for p in nome.partition("·"))
+        try:
+            corpo = baixar(url, {"User-Agent": "Mozilla/5.0 (compatible; PulsoBrasil/1.0)",
+                                 "Accept": "application/rss+xml, application/atom+xml, application/xml"},
+                           tentativas=2, espera=5)
+            achados = 0
+            for titulo, resumo, link, quando in _itens_feed(corpo):
+                d = _data_item(quando)
+                titulo, link = _texto_limpo(titulo, 160), str(link or "").strip()
+                if not d or not inicio <= d <= dia or not titulo or not link.startswith("https://") \
+                        or (urlsplit(link).hostname or "").removeprefix("www.") != host.removeprefix("www.") \
+                        or re.search(r"[\s\"\\<>]", link) or link in vistos:
+                    continue
+                resumo = _texto_limpo(resumo, PORTAIS_RESUMO_MAX)
+                assuntos = _assuntos(f"{titulo} {resumo}")
+                if not assuntos:
+                    continue  # fora do negócio do produtor
+                vistos.add(link)  # a mesma matéria sai no feed geral e no da seção
+                item = {"portal": portal, "host": host, "titulo": titulo, "resumo": resumo, "url": link,
+                        "publicado_em": d.isoformat(), "assuntos": assuntos,
+                        "mt": bool(re.search(MT, f"{titulo} {resumo}".casefold()))}
+                if secao:
+                    item["secao"] = secao
+                itens.append(item)
+                achados += 1
+                if achados >= PORTAIS_POR_FEED:
+                    break
+            estados[nome] = f"{achados} itens"
+        except Exception as erro:  # um feed ruim não derruba os outros; no log só a categoria
+            estados[nome] = f"pulado: {erro.categoria if isinstance(erro, ErroFonte) else type(erro).__name__}"
+    if not itens:
+        raise SemFonte("nenhum item de portal nos últimos dias")
+    itens = _ranquear(itens)
+    consulta = "".join(f"GET {url}\n" for _, url in feeds) + (
+        f"# Itens publicados de {inicio} a {dia}, até {PORTAIS_POR_FEED} do assunto do produtor por feed e"
+        f" {PORTAIS_MAX} no total; link só https e do host do feed.\n"
+        "# Resumo sem HTML, aspas duplas trocadas por simples, até 600 caracteres.\n"
+        "# assuntos: regex ASSUNTOS_PORTAIS no título e resumo; mt: cita MT ou cidade-polo; repercussao: outros portais"
+        " com título parecido (Jaccard >= 0,5); relevancia = assuntos + 2*mt + 2*repercussao.\n")
+    dados = {"consulta_em": agora_utc(), "origem": "feeds RSS públicos de portais do agro (lista fixa no coletor)",
+             "dia": ctx.dia, "estado_por_feed": estados, "itens": itens}
+    return dados, consulta
+
+
 COLETORES = (("mercado", coletar_mercado), ("referencias", coletar_referencias), ("insumos", coletar_insumos),
-             ("noticias", coletar_noticias), ("inmet", coletar_inmet))
+             ("noticias", coletar_noticias), ("inmet", coletar_inmet), ("chuva", coletar_chuva),
+             ("portais", coletar_portais))
 
 
 def gravar_opcional(pasta, nome, dados, consulta):

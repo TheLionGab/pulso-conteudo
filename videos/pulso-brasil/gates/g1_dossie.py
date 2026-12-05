@@ -9,8 +9,9 @@ Cada linha declara como se prova, e a primeira regra que casar vale:
   entradas do JSON tem dia igual a "numero" e aparece k vezes em n.
 - "snapshot": "fontes/<arquivo>" -> "trecho_literal" está no texto da cópia e "numero" está no trecho.
 O sha256 de cada cópia fica em dossie["fontes_sha256"] (gravado com --travar); cópia alterada
-depois reprova. Os "derivados" são recalculados, duas casas: "A / B - 1" (em %) ou "A / B" (razão, que
-pode ser usada por um derivado seguinte).
+depois reprova. Os "derivados" são recalculados, duas casas: "A / B - 1" (em %), "A - B" e "A / B"
+(diferença e razão, que podem ser usadas por um derivado seguinte) e o lote "A * 1000" (100, 1000 ou
+10000, com um id em "de").
 Falha fecha: qualquer linha sem prova sai com código 1 e não grava nada.
 """
 import collections, hashlib, html, json, os, re, sys
@@ -96,12 +97,23 @@ for l in dossie.get("linhas", []):
 
 for dv in dossie.get("derivados", []):
     try:
-        a, b = (ids[i] for i in dv["de"])
         f = dv["formula"].replace(" ", "")
+        lote = re.fullmatch(r"[^*]+\*(100|1000|10000)", f)
+        if lote and len(dv["de"]) == 1:
+            # 03/12/2026: o valor num lote do produtor (R$ 9,25/sc × 1.000 sacas); só lote fixo, nunca outro número.
+            calc = round(ids[dv["de"][0]] * int(lote.group(1)), 2)
+            if calc != dv["valor"]:
+                raise ValueError(f"recalculado {calc}, dossiê diz {dv['valor']}")
+            print(f"ok   {dv['id']}: {dv['valor']} (derivado)")
+            continue
+        a, b = (ids[i] for i in dv["de"])
+        if "*" in f:
+            raise ValueError(f"fórmula não suportada: {dv['formula']}")
         if re.fullmatch(r"[^/]+/[^/]+-1", f):
             calc = round((a / b - 1) * 100, 2)
         elif re.fullmatch(r"[^/\-]+-[^/\-]+", f):
             calc = round(a - b, 2)  # diferença na mesma unidade (ex.: R$/sc entre praças), 28/10
+            ids[dv["id"]] = calc  # 03/12: a diferença pode virar lote (A*1000)
         elif re.fullmatch(r"[^/\-]+/[^/\-]+", f):
             calc = round(a / b, 2)  # razão (ex.: R$/ha ÷ sc/ha = R$/sc); vira id para derivados seguintes
             ids[dv["id"]] = calc

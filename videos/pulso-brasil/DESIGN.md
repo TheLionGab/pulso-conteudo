@@ -7,7 +7,7 @@ do código.
 
 ## O que não muda
 
-- 1080×1920, 30 fps, 40–50 s, voz oficial (`config/voz.json`), trilha do acervo.
+- 1080×1920, 30 fps, 60–90 s (alvo ~75 s; dono, 03/12/2026; `gates/g_forma.py` e `episodio.py`), voz oficial (`config/voz.json`), trilha do acervo.
 - Paleta e fonte de `video/src/lib.tsx` (`C`, `FONT` Inter): fundo `#05070A`, cards `#0F1419`,
   texto branco, âmbar `#F59E0B` para destaque, verde `#10B981`/`#34D399` para alta, vermelho
   `#EF4444` para queda. Nenhuma cor fora de `C`.
@@ -21,7 +21,11 @@ do código.
    derivados (hoje/amanhã, parte do total) aparecem como parte dele, nunca como outro total.
 3. **Consequência primeiro.** O gancho fala do que muda para o produtor ("vai pulverizar
    quarta?"), não do órgão ("o INMET emitiu").
-4. **O que fazer até 12 s.** A cena de ação (conferir a previsão, a praça, o frete) vem até a 3ª cena.
+4. **O que muda no bolso até 12 s.** Em episódio de preço (dólar, soja, milho, algodão, boi, praça),
+   uma das 3 primeiras cenas mostra o valor em R$ na unidade do produtor ou num lote ("R$ 9.250 em
+   1.000 sacas"), e não há cena de dica genérica ("confira o câmbio do dia"): o produtor já sabe
+   conferir; o que ele não sabe é quanto mexe. Fora de preço (clima, aviso), a cena de ação
+   (conferir a previsão do município) vem até a 3ª cena. Pedido do dono, 02/12/2026.
 5. **Um número por tela.** Número principal grande (≥ 150 px), no máximo 2 cards por cena.
 6. **Legenda não cobre card.** A legenda falada fica na faixa própria (`REELS.baseLegenda`);
    card nenhum invade essa faixa.
@@ -29,10 +33,13 @@ do código.
    entrar: nunca dois conjuntos de números visíveis ao mesmo tempo.
 8. **Fonte e data numa linha**, no rodapé do card, em `C.muted`. Aviso legal só o necessário.
 9. **Fecho curto:** "Veja a sua cidade no Pulso" e a marca. Sem anúncio do Pro no meio do episódio.
+10. **Abre rápido, fala pouco número.** Em episódio de preço, a fala da 1ª cena tem até 16 palavras
+    (~5 s; a capa não fica parada) e cada cena fala no máximo 2 números. Num gráfico, diga o começo e
+    o fim; os pontos do meio ficam só na tela.
 
 ## Como provar uma mudança visual
 
 - Render do exemplo (`exemplos/2026-11-24-dolar-soja`) ou do dia, gates G1–G4 verdes.
 - Folha de quadros, 1 a cada 3 s (`ffmpeg -i out.mp4 -vf "fps=1/3,scale=-1:480,tile=6x3"
-  -frames:v 1 folha.png`), conferida contra as 9 regras acima, anexada na PR.
+  -frames:v 1 folha.png`), conferida contra as 10 regras acima, anexada na PR.
 - Sem folha conferida, a mudança visual não é mesclada.
