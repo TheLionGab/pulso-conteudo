@@ -11,28 +11,29 @@ from g_repeticao import familia, grupo
 
 RODA = ["cambio", "soja", "gestao", "boi", "milho", "algodao", "insumo", "frete", "clima"]
 RESUMO = {"soja": "soja", "boi": "boi", "milho": "milho", "algodao": "algodao"}
-TEMA = {"soja": "soja", "boi": "boi", "milho": "milho", "algodao": "algodao"}
+TEMA = {"soja": "da soja", "boi": "do boi", "milho": "do milho", "algodao": "do algodão"}
+CULTURA_TXT = {"algodao": "algodão"}
 NEUTROS = ["cena05_porto", "cena_porto_navio", "cena_rodovia_caminhoes", "cena_silos_metalicos"]
 UNIDADES = ["zero","um","dois","três","quatro","cinco","seis","sete","oito","nove","dez","onze","doze","treze","quatorze","quinze","dezesseis","dezessete","dezoito","dezenove"]
 DEZENAS = ["","","vinte","trinta","quarenta","cinquenta","sessenta","setenta","oitenta","noventa"]
 CENTENAS = ["","cento","duzentos","trezentos","quatrocentos","quinhentos","seiscentos","setecentos","oitocentos","novecentos"]
-SEMANA = ["segunda","terca","quarta","quinta","sexta","sabado","domingo"]
+SEMANA = ["segunda","terça","quarta","quinta","sexta","sábado","domingo"]
 MIOLO = [
 "A distância entre essas praças muda o que sobra no bolso de quem vende nesta semana.",
-"Nao e ordem de venda e não é ordem de compra.",
+"Não é ordem de venda e não é ordem de compra.",
 "O número da praça não é o preço na porteira. Frete e comprador mudam a conta.",
 "Quem fecha sem olhar a outra ponta deixa dinheiro na mesa sem perceber.",
 "A negociação parte da sua praça.",
 "Antes de fechar, coloque as duas pontas na mesa e o frete no meio.",
-"O intervalo cabe numa conta simples, com as duas pontas e o que o caminhao come no caminho.",
-"Isso vale para quem vai negociar nos proximos dias.",
+"O intervalo cabe numa conta simples, com as duas pontas e o que o caminhão come no caminho.",
+"Isso vale para quem vai negociar nos próximos dias.",
 "Se a sua praça fica perto de uma ponta, a conversa com o comprador muda.",
-"Se fica no meio do intervalo, ainda ha espaco para conversar o preço.",
-"A leitura e de praça, não o balcao da sua propriedade.",
+"Se fica no meio do intervalo, ainda há espaço para conversar o preço.",
+"A leitura é de praça, não o balcão da sua propriedade.",
 "Confira as duas pontas no dia em que for negociar.",
 "O que muda de uma cidade para a outra muitas vezes é logística, não o produto em si.",
-"Use as duas pontas como referencia e feche com o numero da sua mesa.",
-"Sem essa comparacao, a oferta isolada parece ser o mercado inteiro.",
+"Use as duas pontas como referência e feche com o número da sua mesa.",
+"Sem essa comparação, a oferta isolada parece ser o mercado inteiro.",
 ]
 
 def extenso_int(n):
@@ -170,18 +171,21 @@ def montar(pasta, dia, linhas):
     data = dt.date.fromisoformat(dia)
     clips = clipes_de(cultura)
     unidade = "arroba" if cultura == "boi" else "saca" if cultura in ("soja", "milho") else "preço"
-    titulo = "A %s varia entre praças" % unidade
+    artigo = "O" if unidade == "preço" else "A"
+    # "a saca" / "a arroba" depois do valor; sem unidade conhecida (algodão), nada
+    por_unidade = "" if unidade == "preço" else " a %s" % unidade
+    titulo = "%s %s varia entre praças" % (artigo, unidade)
     txt_amp = reais_txt(amplitude)
     txt_alta = reais_txt(alta["valor"])
     txt_baixa = reais_txt(baixa["valor"])
-    abertura = "A %s varia *{%s|%s}* entre praças." % (unidade, txt_amp, extenso_reais(amplitude))
-    pracas = "Em %s, *{%s|%s}* a %s. Em %s, *{%s|%s}*." % (
-        alta["localidade"], txt_alta, extenso_reais(alta["valor"]), unidade,
+    abertura = "%s %s varia *{%s|%s}* entre praças." % (artigo, unidade, txt_amp, extenso_reais(amplitude))
+    pracas = "Em %s, *{%s|%s}*%s. Em %s, *{%s|%s}*." % (
+        alta["localidade"], txt_alta, extenso_reais(alta["valor"]), por_unidade,
         baixa["localidade"], txt_baixa, extenso_reais(baixa["valor"]))
     contexto = "Entre %s e %s o intervalo é a referência da semana." % (alta["localidade"], baixa["localidade"])
     passo = 0
     while True:
-        fecho = "No Pulso Pro, veja a cotação da sua praça, nao a media."
+        fecho = "No Pulso Pro, veja a cotação da sua praça, não a média."
         if quente:
             fecho = "Segundo o %s, %s. %s" % (quente["portal"], quente["trecho"], fecho)
         roteiro = [["intro", abertura, 0.2], ["pracas", pracas, 0.2], ["contexto", contexto, 0.2], ["fecho", fecho, 0.2]]
@@ -193,12 +197,12 @@ def montar(pasta, dia, linhas):
         passo += 1
     episodio = {
         "pauta_id": "%s-pracas-mt-%s" % (cultura, data.strftime("%d%m")),
-        "tema": "Preco do %s entre praças" % TEMA[cultura],
+        "tema": "Preço %s entre praças" % TEMA[cultura],
         "titulo": titulo,
         "data": dia,
-        "cabecalho": "%s, %s · %s" % (SEMANA[data.weekday()].upper(), data.strftime("%d/%m/%Y"), cultura.upper()),
-        "resumo": "No pregao de %s/%s, a %s vai de %s a %s. O intervalo e %s." % (data_dado[8:10], data_dado[5:7], unidade, txt_baixa, txt_alta, txt_amp),
-        "legenda_instagram": "%s.\n\n%s: %s. %s: %s. Intervalo: %s.\n\nIndicador de praça, não preço de balcao. Não é recomendação de venda.\n\nNo Pulso Pro, veja a cotação da sua praça, nao a media.\n" % (titulo, alta["localidade"], txt_alta, baixa["localidade"], txt_baixa, txt_amp),
+        "cabecalho": "%s, %s · %s" % (SEMANA[data.weekday()].upper(), data.strftime("%d/%m/%Y"), CULTURA_TXT.get(cultura, cultura).upper()),
+        "resumo": "No pregão de %s/%s, %s %s vai de %s a %s. O intervalo é %s." % (data_dado[8:10], data_dado[5:7], artigo.lower(), unidade, txt_baixa, txt_alta, txt_amp),
+        "legenda_instagram": "%s.\n\n%s: %s. %s: %s. Intervalo: %s.\n\nIndicador de praça, não preço de balcão. Não é recomendação de venda.\n\nNo Pulso Pro, veja a cotação da sua praça, não a média.\n" %(titulo, alta["localidade"], txt_alta, baixa["localidade"], txt_baixa, txt_amp),
         "fontes": [
             {"nome": "IMEA", "url": "https://www.imea.com.br/", "data": data_dado},
             {"nome": "Banco Central do Brasil", "url": "https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/", "data": cambio_dia},
@@ -208,27 +212,27 @@ def montar(pasta, dia, linhas):
             {"numero": alta["valor"], "fonte": "https://www.imea.com.br/", "data": data_dado},
             {"numero": baixa["valor"], "fonte": "https://www.imea.com.br/", "data": data_dado},
         ],
-        "push": {"titulo": titulo, "corpo": "De %s a %s a %s. Veja a sua praça." % (txt_baixa, txt_alta, unidade)},
+        "push": {"titulo": titulo, "corpo": "De %s a %s%s. Veja a sua praça." % (txt_baixa, txt_alta, por_unidade)},
         "roteiro": roteiro,
         "cenas": [
-            {"id": "intro", "tipo": "gancho_numero", "clipe": clips[0], "fonte": "IMEA.", "chamada": "PRACAS", "titulo": titulo, "numero": txt_amp, "rotulo": unidade.upper()},
+            {"id": "intro", "tipo": "gancho_numero", "clipe": clips[0], "fonte": "IMEA.", "chamada": "PRAÇAS","titulo": titulo, "numero": txt_amp, "rotulo": unidade.upper()},
             {"id": "pracas", "tipo": "cards", "clipe": clips[1], "fonte": "IMEA.", "chamada": "AS DUAS PONTAS", "titulo": "%s de intervalo" % txt_amp,
              "itens": [{"titulo": alta["localidade"], "numero": txt_alta, "rotulo": unidade.upper(), "cor": "verde"},
                        {"titulo": baixa["localidade"], "numero": txt_baixa, "rotulo": unidade.upper(), "cor": "cinza"}]},
-            {"id": "contexto", "tipo": "cards", "clipe": clips[2], "fonte": "IMEA. Indicador de praça, não preço de balcao.", "chamada": "NA CONTA", "titulo": "As duas pontas na mesa",
+            {"id": "contexto", "tipo": "cards", "clipe": clips[2], "fonte": "IMEA. Indicador de praça, não preço de balcão.","chamada": "NA CONTA", "titulo": "As duas pontas na mesa",
              "itens": [{"titulo": alta["localidade"], "numero": txt_alta, "rotulo": "PONTA", "cor": "verde"},
                        {"titulo": baixa["localidade"], "numero": txt_baixa, "rotulo": "PONTA", "cor": "cinza"}]},
-            {"id": "fecho", "tipo": "fecho_app", "clipe": clips[3], "fonte": "Voz sintetica.", "selo": "PULSO DO CAMPO"},
+            {"id": "fecho", "tipo": "fecho_app", "clipe": clips[3], "fonte": "Voz sintética.","selo": "PULSO DO CAMPO"},
         ],
         "cta_final": "No Pulso Pro, veja a cotação da sua praça.",
     }
-    motivo = "Praca do arquivo de mercado; a ancora de frescor e a serie de cambio do arquivo."
+    motivo = "Praça do arquivo de mercado; a âncora de frescor é a série de câmbio do arquivo."
     dossie = {
         "data": dia,
         "episodio": "pulso-brasil-%s-%s-pracas" % (dia, cultura),
         "pesquisado_em": "%s: fontes ja gravadas pelo coletor." % dia,
-        "tese": "A %s varia %s entre as pracas." % (unidade, txt_amp),
-        "ressalvas": ["Indicador de praça, não preço de balcao.", "Não é recomendação de venda."],
+        "tese": "%s %s varia %s entre as praças." % (artigo, unidade, txt_amp),
+        "ressalvas": ["Indicador de praça, não preço de balcão.","Não é recomendação de venda."],
         "linhas": [
             linha_isenta("intervalo", amplitude, "intervalo entre praças de %s" % cultura, ["resumo_pracas", cultura, "amplitude"], motivo, data),
             linha_isenta("ponta_alta", alta["valor"], "ponta alta %s" % alta["localidade"], ["resumo_pracas", cultura, "maior", "valor"], motivo, data),
