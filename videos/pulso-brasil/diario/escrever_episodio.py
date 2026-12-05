@@ -7,34 +7,26 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "gates"))
+from g2_fala import COMPARATIVOS
+from g_conteudo_pro import falhas_de_texto
 from g_repeticao import familia, grupo
 
 RODA = ["cambio", "soja", "gestao", "boi", "milho", "algodao", "insumo", "frete", "clima"]
 RESUMO = {"soja": "soja", "boi": "boi", "milho": "milho", "algodao": "algodao"}
-TEMA = {"soja": "da soja", "boi": "do boi", "milho": "do milho", "algodao": "do algodão"}
 CULTURA_TXT = {"algodao": "algodão"}
-NEUTROS = ["cena05_porto", "cena_porto_navio", "cena_rodovia_caminhoes", "cena_silos_metalicos"]
+NEUTROS = ["cena_ceu_nuvens_cerrado", "campo03_horizonte", "cena_rodovia_caminhoes", "cena_trator_preparo",
+           "estrada02_br163", "cena_caminhao_carregando", "cena04_caminhoes", "campo02_trator"]
 UNIDADES = ["zero","um","dois","três","quatro","cinco","seis","sete","oito","nove","dez","onze","doze","treze","quatorze","quinze","dezesseis","dezessete","dezoito","dezenove"]
 DEZENAS = ["","","vinte","trinta","quarenta","cinquenta","sessenta","setenta","oitenta","noventa"]
 CENTENAS = ["","cento","duzentos","trezentos","quatrocentos","quinhentos","seiscentos","setecentos","oitocentos","novecentos"]
-SEMANA = ["segunda","terça","quarta","quinta","sexta","sábado","domingo"]
-MIOLO = [
-"A distância entre essas praças muda o que sobra no bolso de quem vende nesta semana.",
-"Não é ordem de venda e não é ordem de compra.",
-"O número da praça não é o preço na porteira. Frete e comprador mudam a conta.",
-"Quem fecha sem olhar a outra ponta deixa dinheiro na mesa sem perceber.",
-"A negociação parte da sua praça.",
-"Antes de fechar, coloque as duas pontas na mesa e o frete no meio.",
-"O intervalo cabe numa conta simples, com as duas pontas e o que o caminhão come no caminho.",
-"Isso vale para quem vai negociar nos próximos dias.",
-"Se a sua praça fica perto de uma ponta, a conversa com o comprador muda.",
-"Se fica no meio do intervalo, ainda há espaço para conversar o preço.",
-"A leitura é de praça, não o balcão da sua propriedade.",
-"Confira as duas pontas no dia em que for negociar.",
-"O que muda de uma cidade para a outra muitas vezes é logística, não o produto em si.",
-"Use as duas pontas como referência e feche com o número da sua mesa.",
-"Sem essa comparação, a oferta isolada parece ser o mercado inteiro.",
-]
+SEMANA = ["segunda-feira","terça-feira","quarta-feira","quinta-feira","sexta-feira","sábado","domingo"]
+# cultura -> (artigo + nome, unidade, tamanho do lote, lote por extenso); todas as unidades são femininas
+PRODUTO = {
+    "soja": ("a soja", "saca", 1000, "mil sacas"),
+    "milho": ("o milho", "saca", 1000, "mil sacas"),
+    "boi": ("o boi", "arroba", 100, "cem arrobas"),
+    "algodao": ("o algodão", "arroba", 1000, "mil arrobas"),
+}
 
 def extenso_int(n):
     n = int(n)
@@ -45,21 +37,34 @@ def extenso_int(n):
         return DEZENAS[d] if u == 0 else DEZENAS[d] + " e " + UNIDADES[u]
     if n == 100:
         return "cem"
-    c, r = divmod(n, 100)
-    return CENTENAS[c] if r == 0 else CENTENAS[c] + " e " + extenso_int(r)
+    if n < 1000:
+        c, r = divmod(n, 100)
+        return CENTENAS[c] if r == 0 else CENTENAS[c] + " e " + extenso_int(r)
+    mil, r = divmod(n, 1000)
+    cabeca = "mil" if mil == 1 else extenso_int(mil) + " mil"
+    if r == 0:
+        return cabeca
+    liga = " e " if r < 100 or r % 100 == 0 else " "
+    return cabeca + liga + extenso_int(r)
 
 def extenso_reais(valor):
     cent = int(round(float(valor) * 100))
     reais, cents = divmod(cent, 100)
-    fala = extenso_int(reais) + (" real" if reais == 1 else " reais")
+    partes = []
+    if reais or not cents:
+        partes.append(extenso_int(reais) + (" real" if reais == 1 else " reais"))
     if cents:
-        fala += " e " + extenso_int(cents) + (" centavo" if cents == 1 else " centavos")
-    return fala
+        partes.append(extenso_int(cents) + (" centavo" if cents == 1 else " centavos"))
+    return " e ".join(partes)
 
 def reais_txt(valor):
     cent = int(round(float(valor) * 100))
     reais, cents = divmod(cent, 100)
-    return "R$ %d" % reais if cents == 0 else "R$ %d,%02d" % (reais, cents)
+    inteiro = format(reais, ",d").replace(",", ".")
+    return "R$ %s" % inteiro if cents == 0 else "R$ %s,%02d" % (inteiro, cents)
+
+def marcado(valor):
+    return "*{%s|%s}*" % (reais_txt(valor), extenso_reais(valor))
 
 def ler(caminho):
     return json.loads(Path(caminho).read_text(encoding="utf-8"))
@@ -77,6 +82,8 @@ def ler_historico(caminho):
 def por_data(item):
     return item["data"]
 
+AMPLITUDE_MINIMA = 1.0  # abaixo de R$ 1 entre praças não há o que contar
+
 def escolher(mercado, dia, linhas):
     data = dt.date.fromisoformat(dia)
     recentes = [item for item in linhas if dt.date.fromisoformat(item["data"]) <= data]
@@ -92,7 +99,7 @@ def escolher(mercado, dia, linhas):
         if not cultura or nome in bloqueados:
             continue
         bloco = resumo.get(cultura) or {}
-        if bloco.get("n_pracas", 0) < 3 or "amplitude" not in bloco:
+        if bloco.get("n_pracas", 0) < 3 or bloco.get("amplitude", 0) < AMPLITUDE_MINIMA:
             continue
         if cultura + "-pracas-mt" in familias:
             continue
@@ -113,41 +120,73 @@ def cotacao_ultima(pasta):
             item = candidato
     return item["cotacaoVenda"], dia_cotacao(item), pontos.index(item)
 
-def trecho_quente(pasta, dia):
-    caminho = pasta / "fontes/portais-agro.json"
-    if not caminho.is_file():
-        return None
+FONTES_NOTICIA = (("fontes/portais-agro.json", "itens", "portal"), ("fontes/pulso-noticias.json", "artigos", "fonte"))
+RAIZ_PRODUTO = {"soja": r"\bsoja\b", "milho": r"\bmilho\b", "boi": r"\b(boi|arroba|pecu[aá]ri\w+)\b", "algodao": r"\balgod[aã]o\b"}
+
+# o pulso-noticias traz o portal como host; só host conhecido tem nome para a voz dizer
+NOME_DO_HOST = {
+    "canalrural.com.br": "Canal Rural", "globorural.globo.com": "Globo Rural", "agrolink.com.br": "Agrolink",
+    "noticiasagricolas.com.br": "Notícias Agrícolas", "safras.com.br": "Safras & Mercado", "maissoja.com.br": "Mais Soja",
+    "agfeed.com.br": "AgFeed", "portaldoagronegocio.com.br": "Portal do Agronegócio", "comprerural.com": "Compre Rural",
+    "agenciabrasil.ebc.com.br": "Agência Brasil",
+}
+
+def frases_inteiras(item):
+    """Título e frases completas do resumo; nada é cortado no meio e pergunta nunca vira afirmação."""
+    titulo = " ".join(str(item.get("titulo") or "").split())
+    if "?" not in titulo:
+        yield True, titulo.rstrip(" .!:;")
+    resumo = " ".join(str(item.get("resumo") or "").split())
+    for achado in re.finditer(r"[^.!?]+[.!?](?=\s|$)", resumo):
+        frase = achado.group(0).strip()
+        if not frase.endswith("?"):
+            yield False, frase[:-1].strip()
+
+def serve_na_fala(frase):
+    """Sem número, comparativo, marcação nem texto que o gate do Pro recusa."""
+    if not 4 <= len(frase.split()) <= 22 or re.search(r"\d|[*{}|\[\]]", frase) or COMPARATIVOS.search(frase):
+        return False
+    return not falhas_de_texto({"legenda_instagram": "Segundo o portal: %s." % frase})
+
+def trecho_quente(pasta, dia, cultura):
+    """Frase inteira de notícia de hoje ou da véspera, ligada ao produto ou, na falta, ao mercado."""
     hoje = dt.date.fromisoformat(dia)
-    for item in ler(caminho).get("itens") or []:
-        try:
-            idade = (hoje - dt.date.fromisoformat(str(item.get("publicado_em", ""))[:10])).days
-        except ValueError:
+    candidatos = []
+    for rel, chave, campo in FONTES_NOTICIA:
+        if not (pasta / rel).is_file():
             continue
-        if not 0 <= idade <= 1 or not item.get("portal"):
-            continue
-        for campo in ("titulo", "resumo"):
-            texto = str(item.get(campo) or "")
-            palavras = list(re.finditer(r"\S+", texto))
-            for i in range(len(palavras)):
-                limite = min(i + 12, len(palavras))
-                for j in range(i + 4, limite + 1):
-                    trecho = texto[palavras[i].start():palavras[j - 1].end()]
-                    if not re.search(r"\d", trecho):
-                        portal = str(item["portal"]).split("·")[0].strip()
-                        return {"portal": portal, "trecho": trecho}
-    return None
+        for item in ler(pasta / rel).get(chave) or []:
+            try:
+                idade = (hoje - dt.date.fromisoformat(str(item.get("publicado_em", ""))[:10])).days
+            except ValueError:
+                continue
+            portal = str(item.get(campo) or "").split("·")[0].strip()
+            if "." in portal and " " not in portal:
+                portal = NOME_DO_HOST.get(portal.removeprefix("www."), "")
+            if not 0 <= idade <= 1 or not portal:
+                continue
+            for e_titulo, frase in frases_inteiras(item):
+                if not serve_na_fala(frase):
+                    continue
+                if re.search(RAIZ_PRODUTO[cultura], frase.casefold()):
+                    peso = 0
+                elif "mercado" in (item.get("assuntos") or []):
+                    peso = 1
+                else:
+                    continue
+                candidatos.append((peso, idade, not e_titulo, len(candidatos),
+                                   {"portal": portal, "trecho": frase, "idade": idade, "arquivo": rel}))
+    if not candidatos:
+        return None
+    return min(candidatos, key=lambda c: c[:4])[4]
 
-def clipes_de(cultura):
-    if cultura in ("soja", "milho"):
-        mapa = ler(ROOT / "config/clipes.json")["cultura"]
-        proprios = [nome for nome, dono in mapa.items() if dono == cultura]
-        if len(proprios) >= 4:
-            return proprios[:4]
-    return NEUTROS
-
-def palavras_de(texto):
-    fala = re.sub(r"\*\{[^|]*\|([^}]*)\}*", r"\1", texto)
-    return len(fala.split())
+def media_estado(mercado, cultura):
+    """(atual, anterior, data anterior) do indicador IMEA de Mato Grosso; None sem os dois pregões."""
+    try:
+        reg = mercado["mercado"][cultura]["imea"]["Mato Grosso"]["imea"]
+        return reg["valor"], reg["anterior"]["valor"], str(reg["anterior"]["data"])[:10]
+    except (KeyError, TypeError):
+        return None
 
 def linha_isenta(ident, numero, descricao, caminho, motivo, data):
     return {
@@ -159,6 +198,33 @@ def linha_isenta(ident, numero, descricao, caminho, motivo, data):
     }
 
 
+# frases de apoio (sem número): entram, nesta ordem, só enquanto o roteiro estiver curto para 60–90 s
+APOIO = [
+    ("conta", "Compare pelo que sobra no bolso, não pelo número anunciado."),
+    ("lote", "Essa conta ainda não tira frete, prazo nem desconto do comprador."),
+    ("estado", "Esse número serve de referência, mas não é o preço de nenhuma porteira."),
+    ("porque", "Olhe a sua praça, e não só o número do Estado."),
+    ("pracas", "São duas realidades dentro do mesmo Estado, no mesmo dia e para o mesmo produto."),
+    ("conta", "Vale ligar para mais de um comprador e anotar cada proposta lado a lado."),
+    ("porque", "Anote o valor dela no dia em que for negociar, junto com a data."),
+    ("lote", "Em volumes grandes, essa conta cresce na mesma proporção, e merece atenção antes da assinatura."),
+]
+PALAVRAS_ALVO = 212  # o fecho soma 11; a faixa do episodio.py é 190–235
+
+def completar(roteiro):
+    def total():
+        return sum(palavras_de(texto) for _, texto, _ in roteiro)
+    for ident, frase in APOIO:
+        if total() + 11 >= PALAVRAS_ALVO:
+            return
+        for trecho in roteiro:
+            if trecho[0] == ident:
+                trecho[1] += " " + frase
+
+def palavras_de(texto):
+    """Palavras faladas do trecho: o lado falado de *{exibe|fala}*."""
+    return len(re.sub(r"\*\{[^|]*\|([^}]*)\}\*", r"\1", texto).split())
+
 def montar(pasta, dia, linhas):
     mercado = ler(pasta / "fontes/pulso-mercado.json")
     cultura, bloco = escolher(mercado, dia, linhas)
@@ -167,86 +233,132 @@ def montar(pasta, dia, linhas):
     alta, baixa, amplitude = bloco["maior"], bloco["menor"], bloco["amplitude"]
     data_dado = str(mercado.get("data") or dia)[:10]
     cambio, cambio_dia, cambio_i = cotacao_ultima(pasta)
-    quente = trecho_quente(pasta, dia)
+    quente = trecho_quente(pasta, dia, cultura)
+    media = media_estado(mercado, cultura)
     data = dt.date.fromisoformat(dia)
-    clips = clipes_de(cultura)
-    unidade = "arroba" if cultura == "boi" else "saca" if cultura in ("soja", "milho") else "preço"
-    artigo = "O" if unidade == "preço" else "A"
-    # "a saca" / "a arroba" depois do valor; sem unidade conhecida (algodão), nada
-    por_unidade = "" if unidade == "preço" else " a %s" % unidade
-    titulo = "%s %s varia entre praças" % (artigo, unidade)
-    txt_amp = reais_txt(amplitude)
-    txt_alta = reais_txt(alta["valor"])
-    txt_baixa = reais_txt(baixa["valor"])
-    abertura = "%s %s varia *{%s|%s}* entre praças." % (artigo, unidade, txt_amp, extenso_reais(amplitude))
-    pracas = "Em %s, *{%s|%s}*%s. Em %s, *{%s|%s}*." % (
-        alta["localidade"], txt_alta, extenso_reais(alta["valor"]), por_unidade,
-        baixa["localidade"], txt_baixa, extenso_reais(baixa["valor"]))
-    contexto = "Entre %s e %s o intervalo é a referência da semana." % (alta["localidade"], baixa["localidade"])
-    passo = 0
-    while True:
-        fecho = "No Pulso Pro, veja a cotação da sua praça, não a média."
-        if quente:
-            fecho = "Segundo o %s, %s. %s" % (quente["portal"], quente["trecho"], fecho)
-        roteiro = [["intro", abertura, 0.2], ["pracas", pracas, 0.2], ["contexto", contexto, 0.2], ["fecho", fecho, 0.2]]
-        palavras = sum(palavras_de(texto) for _, texto, _ in roteiro)
-        estimado = palavras * 0.334 + 1.8
-        if 68 <= estimado <= 80 or palavras > 260:
-            break
-        contexto = contexto + " " + MIOLO[passo % len(MIOLO)]
-        passo += 1
+    dado = dt.date.fromisoformat(data_dado)
+    dado_curto = dado.strftime("%d/%m")
+    nome, unidade, lote, lote_fala = PRODUTO[cultura]
+    pracas_n = bloco.get("n_pracas")
+    valor_lote = round(amplitude * lote, 2)
+    separa = "separa" if int(round(amplitude * 100)) == 100 else "separam"
+    titulo = "%s %s %s em MT" % (reais_txt(amplitude), separa, nome)
+    txt_amp, txt_alta, txt_baixa = reais_txt(amplitude), reais_txt(alta["valor"]), reais_txt(baixa["valor"])
+    txt_lote = reais_txt(valor_lote)
+    fonte = "IMEA · praças de MT · %s" % dado_curto
+
+    roteiro, cenas = [], []
+
+    def cena(ident, falado, visual):
+        roteiro.append([ident, falado, 0.2])
+        visual = dict({"id": ident}, **visual)
+        visual["clipe"] = NEUTROS[len(cenas)]
+        cenas.append(visual)
+
+    cena("intro", "%s: %s por %s %s duas praças." % (nome[2:].capitalize(), marcado(amplitude), unidade, separa),
+         {"tipo": "gancho_numero", "fonte": fonte, "chamada": "PRAÇAS DE MT", "titulo": titulo,
+          "numero": txt_amp, "rotulo": "POR %s ENTRE DUAS PRAÇAS" % unidade.upper()})
+    cena("pracas", "Em %s, a %s está em %s. Já em %s, sai por %s. É o indicador do IMEA do {dia %d|dia %s}."
+         % (alta["localidade"], unidade, marcado(alta["valor"]), baixa["localidade"], marcado(baixa["valor"]),
+            dado.day, "primeiro" if dado.day == 1 else extenso_int(dado.day)),
+         {"tipo": "cards", "fonte": fonte, "chamada": "AS DUAS PONTAS", "titulo": "Mesmo produto, outra praça",
+          "itens": [{"titulo": alta["localidade"], "numero": txt_alta, "rotulo": "POR %s" % unidade.upper(), "cor": "verde"},
+                    {"titulo": baixa["localidade"], "numero": txt_baixa, "rotulo": "POR %s" % unidade.upper(), "cor": "cinza"}]})
+    cena("lote", "Num lote de %s, essa distância soma %s." % (lote_fala, marcado(valor_lote)),
+         {"tipo": "gancho_numero", "fonte": "Conta do Pulso sobre o IMEA de %s." % dado_curto, "chamada": "NO SEU LOTE",
+          "titulo": "A diferença em %s" % lote_fala, "numero": txt_lote, "rotulo": "ENTRE AS DUAS PRAÇAS"})
+    if media:
+        atual, anterior, data_ant = media
+        sentido = "acima do" if atual > anterior else "abaixo do" if atual < anterior else "igual ao"
+        cena("estado", "No indicador do Estado, o IMEA marcou %s por %s, %s valor anterior, que foi de %s."
+             % (marcado(atual), unidade, sentido, marcado(anterior)),
+             {"tipo": "cards", "fonte": "IMEA · Mato Grosso · %s e %s." % (data_ant[8:10] + "/" + data_ant[5:7], dado_curto),
+              "chamada": "MATO GROSSO", "titulo": "A referência do Estado",
+              "itens": [{"titulo": "Indicador de %s" % dado_curto, "numero": reais_txt(atual), "cor": "verde"},
+                        {"titulo": "Pregão anterior", "numero": reais_txt(anterior), "cor": "cinza"}]})
+    if quente:
+        quando = "hoje" if quente["idade"] == 0 else "ontem"
+        cena("noticia", "Segundo %s %s, %s: %s." % ("a" if quente["portal"].startswith("Agência") else "o", quente["portal"], quando, quente["trecho"]),
+             {"tipo": "cards", "fonte": "%s · %s" % (quente["portal"], (data - dt.timedelta(days=quente["idade"])).strftime("%d/%m/%Y")),
+              "chamada": "NOTÍCIA DE %s" % quando.upper(), "titulo": "O que saiu no portal",
+              "itens": [{"titulo": quente["trecho"], "rotulo": quente["portal"].upper(), "cor": "ouro"}]})
+    cena("porque", "E de onde vem essa distância? A diferença entre praças pode incluir frete e logística."
+         " O indicador mostra o preço de cada cidade, mas não separa quanto é cada parte."
+         " Por isso a sua conta começa pela praça onde você entrega a produção.",
+         {"tipo": "cards", "fonte": "IMEA é indicador, não preço de balcão.", "chamada": "ENTENDA",
+          "titulo": "Pode pesar na praça",
+          "itens": [{"titulo": "Frete", "cor": "verde"}, {"titulo": "Logística", "cor": "cinza"}]})
+    cena("conta", "Antes de fechar negócio, faça a conta completa. Pegue o preço da sua praça, tire o frete"
+         " e os descontos, e confira o prazo de pagamento."
+         " Isso não é recomendação de venda: é informação para você decidir.",
+         {"tipo": "cards", "fonte": "Não é recomendação de venda.", "chamada": "ANTES DE FECHAR",
+          "titulo": "Compare o que sobra",
+          "itens": [{"titulo": "Preço da sua praça", "cor": "verde"},
+                    {"titulo": "Menos frete, descontos e prazo", "cor": "cinza"}]})
+    completar(roteiro)
+    cena("fecho", "No Pulso Pro, veja a cotação da sua praça, não a média.",
+         {"tipo": "fecho_app", "fonte": "Voz sintética.", "selo": "PULSO DO CAMPO · PULSO PRO"})
+
+    cabeca = "%s, %s · %s" % (SEMANA[data.weekday()].split("-")[0].upper(), data.strftime("%d/%m/%Y"),
+                              CULTURA_TXT.get(cultura, cultura).upper())
+    extra_media = ("\nMato Grosso (IMEA): %s, contra %s no pregão anterior.\n" % (reais_txt(media[0]), reais_txt(media[1]))
+                   if media else "")
+    extra_noticia = "\n%s: %s.\n" % (quente["portal"], quente["trecho"]) if quente else ""
+    numeros = [amplitude, alta["valor"], baixa["valor"], valor_lote] + ([media[0], media[1]] if media else [])
     episodio = {
         "pauta_id": "%s-pracas-mt-%s" % (cultura, data.strftime("%d%m")),
-        "tema": "Preço %s entre praças" % TEMA[cultura],
+        "tema": "Preço %s entre praças" % ("d" + nome),
         "titulo": titulo,
         "data": dia,
-        "cabecalho": "%s, %s · %s" % (SEMANA[data.weekday()].upper(), data.strftime("%d/%m/%Y"), CULTURA_TXT.get(cultura, cultura).upper()),
-        "resumo": "No pregão de %s/%s, %s %s vai de %s a %s. O intervalo é %s." % (data_dado[8:10], data_dado[5:7], artigo.lower(), unidade, txt_baixa, txt_alta, txt_amp),
-        "legenda_instagram": "%s.\n\n%s: %s. %s: %s. Intervalo: %s.\n\nIndicador de praça, não preço de balcão. Não é recomendação de venda.\n\nNo Pulso Pro, veja a cotação da sua praça, não a média.\n" %(titulo, alta["localidade"], txt_alta, baixa["localidade"], txt_baixa, txt_amp),
+        "cabecalho": cabeca,
+        "resumo": "IMEA de %s: a %s vai de %s a %s entre %s praças de MT. Em %s, a diferença soma %s." % (
+            dado_curto, unidade, txt_baixa, txt_alta, pracas_n, lote_fala, txt_lote),
+        "legenda_instagram": "%s.\n\n%s: %s por %s.\n%s: %s por %s.\nDiferença: %s por %s, ou %s em %s.\n%s%s\n"
+                             "IMEA é indicador, não preço de balcão. Não é recomendação de venda.\n\n"
+                             "No Pulso Pro, veja a cotação da sua praça, não a média.\n\n#agro #matogrosso #%s #pulsodocampo\n" % (
+                                 titulo, alta["localidade"], txt_alta, unidade, baixa["localidade"], txt_baixa, unidade,
+                                 txt_amp, unidade, txt_lote, lote_fala, extra_media, extra_noticia, CULTURA_TXT.get(cultura, cultura)),
         "fontes": [
             {"nome": "IMEA", "url": "https://www.imea.com.br/", "data": data_dado},
             {"nome": "Banco Central do Brasil", "url": "https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/", "data": cambio_dia},
         ],
-        "numeros_chave": [
-            {"numero": amplitude, "fonte": "https://www.imea.com.br/", "data": data_dado},
-            {"numero": alta["valor"], "fonte": "https://www.imea.com.br/", "data": data_dado},
-            {"numero": baixa["valor"], "fonte": "https://www.imea.com.br/", "data": data_dado},
-        ],
-        "push": {"titulo": titulo, "corpo": "De %s a %s%s. Veja a sua praça." % (txt_baixa, txt_alta, por_unidade)},
+        "numeros_chave": [{"numero": n, "fonte": "https://www.imea.com.br/", "data": data_dado} for n in numeros],
+        "push": {"titulo": "%s %s %s em MT" % (txt_amp, separa, nome),
+                 "corpo": "IMEA de %s: de %s a %s por %s. Veja a sua praça." % (dado_curto, txt_baixa, txt_alta, unidade)},
         "roteiro": roteiro,
-        "cenas": [
-            {"id": "intro", "tipo": "gancho_numero", "clipe": clips[0], "fonte": "IMEA.", "chamada": "PRAÇAS","titulo": titulo, "numero": txt_amp, "rotulo": unidade.upper()},
-            {"id": "pracas", "tipo": "cards", "clipe": clips[1], "fonte": "IMEA.", "chamada": "AS DUAS PONTAS", "titulo": "%s de intervalo" % txt_amp,
-             "itens": [{"titulo": alta["localidade"], "numero": txt_alta, "rotulo": unidade.upper(), "cor": "verde"},
-                       {"titulo": baixa["localidade"], "numero": txt_baixa, "rotulo": unidade.upper(), "cor": "cinza"}]},
-            {"id": "contexto", "tipo": "cards", "clipe": clips[2], "fonte": "IMEA. Indicador de praça, não preço de balcão.","chamada": "NA CONTA", "titulo": "As duas pontas na mesa",
-             "itens": [{"titulo": alta["localidade"], "numero": txt_alta, "rotulo": "PONTA", "cor": "verde"},
-                       {"titulo": baixa["localidade"], "numero": txt_baixa, "rotulo": "PONTA", "cor": "cinza"}]},
-            {"id": "fecho", "tipo": "fecho_app", "clipe": clips[3], "fonte": "Voz sintética.","selo": "PULSO DO CAMPO"},
-        ],
-        "cta_final": "No Pulso Pro, veja a cotação da sua praça.",
+        "cenas": cenas,
+        "cta_final": "No Pulso Pro, veja a cotação da sua praça, não a média.",
     }
     motivo = "Praça do arquivo de mercado; a âncora de frescor é a série de câmbio do arquivo."
+    base_resumo = ["resumo_pracas", cultura]
+    linhas_dossie = [
+        linha_isenta("intervalo", amplitude, "intervalo entre praças de %s" % cultura, base_resumo + ["amplitude"], motivo, dado),
+        linha_isenta("ponta_alta", alta["valor"], "ponta alta %s" % alta["localidade"], base_resumo + ["maior", "valor"], motivo, dado),
+        linha_isenta("ponta_baixa", baixa["valor"], "ponta baixa %s" % baixa["localidade"], base_resumo + ["menor", "valor"], motivo, dado),
+    ]
+    if media:
+        base_mt = ["mercado", cultura, "imea", "Mato Grosso", "imea"]
+        linhas_dossie.append(linha_isenta("mt_atual", media[0], "indicador de MT", base_mt + ["valor"], motivo, dado))
+        linhas_dossie.append(linha_isenta("mt_anterior", media[1], "indicador de MT no pregão anterior",
+                                          base_mt + ["anterior", "valor"], motivo, dt.date.fromisoformat(media[2])))
+    linhas_dossie.append(
+        {"id": "cambio_dia", "numero": cambio, "unidade": "R$/US$", "descricao": "venda do arquivo de cambio",
+         "banco": {"serie": "ptax", "campo": "valor", "data": cambio_dia},
+         "fonte_primaria": "Banco Central",
+         "fonte_url": "https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/",
+         "data_publicacao": "/".join(reversed(cambio_dia.split("-"))),
+         "json_campo": {"arquivo": "fontes/bcb-ptax.json", "caminho": ["value", cambio_i, "cotacaoVenda"]}})
     dossie = {
         "data": dia,
         "episodio": "pulso-brasil-%s-%s-pracas" % (dia, cultura),
         "pesquisado_em": "%s: fontes ja gravadas pelo coletor." % dia,
-        "tese": "%s %s varia %s entre as praças." % (artigo, unidade, txt_amp),
+        "tese": "%s %s %s por %s entre as praças." % (txt_amp, separa, nome, unidade),
         "ressalvas": ["Indicador de praça, não preço de balcão.","Não é recomendação de venda."],
-        "linhas": [
-            linha_isenta("intervalo", amplitude, "intervalo entre praças de %s" % cultura, ["resumo_pracas", cultura, "amplitude"], motivo, data),
-            linha_isenta("ponta_alta", alta["valor"], "ponta alta %s" % alta["localidade"], ["resumo_pracas", cultura, "maior", "valor"], motivo, data),
-            linha_isenta("ponta_baixa", baixa["valor"], "ponta baixa %s" % baixa["localidade"], ["resumo_pracas", cultura, "menor", "valor"], motivo, data),
-            {"id": "cambio_dia", "numero": cambio, "unidade": "R$/US$", "descricao": "venda do arquivo de cambio",
-             "banco": {"serie": "ptax", "campo": "valor", "data": cambio_dia},
-             "fonte_primaria": "Banco Central",
-             "fonte_url": "https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/",
-             "data_publicacao": "/".join(reversed(cambio_dia.split("-"))),
-             "json_campo": {"arquivo": "fontes/bcb-ptax.json", "caminho": ["value", cambio_i, "cotacaoVenda"]}},
-        ],
+        "linhas": linhas_dossie,
+        "derivados": [{"id": "lote", "valor": valor_lote, "formula": "A * %d" % lote, "de": ["intervalo"]}],
     }
     if quente:
-        dossie["afirmacoes"] = [{"id": "noticia", "snapshot": "fontes/portais-agro.json", "trecho_literal": quente["trecho"], "portal": quente["portal"]}]
+        dossie["afirmacoes"] = [{"id": "noticia", "snapshot": quente["arquivo"], "trecho_literal": quente["trecho"], "portal": quente["portal"]}]
     return episodio, dossie
 
 def escrever(pasta, dia, historico_path):
