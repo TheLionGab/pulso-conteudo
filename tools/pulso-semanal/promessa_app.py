@@ -16,13 +16,14 @@ Pulso do Campo") não passa pela regra de recurso; só pelas promessas proibidas
 import argparse
 from datetime import date
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
 import sys
 
 TELAS = Path(__file__).with_name('telas-app.json')
-REPO_APP = Path.home() / 'Developer/Pulso-Do-Campo'
+REPO_APP = Path(os.environ.get('PULSO_APP_REPO') or Path.home() / 'Developer/Pulso-Do-Campo')
 PREFIXO = 'apps/meu-talhao/app/(tabs)/'
 
 # Recurso citável (regex sobre a frase) -> tela exigida, relativa a (tabs)/.

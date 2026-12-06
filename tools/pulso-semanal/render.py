@@ -18,7 +18,8 @@ HOME = Path.home()
 STUDIO = HOME / 'Studio/pulso-videos'
 ASSETS = STUDIO / 'assets/semanal'
 VOZ = STUDIO / 'pulso-news-2026-10-14'
-AUDIO = HOME / 'Developer/Pulso-Do-Campo/scripts/pulso-news/remotion/audio'
+AUDIO = (Path(os.environ.get('PULSO_APP_REPO') or HOME / 'Developer/Pulso-Do-Campo')
+         / 'scripts/pulso-news/remotion/audio')
 W, H, FPS = 720, 1280, 30
 INK, PAPER, MUTED = '#0A1614', '#F5F7ED', '#A3BBB1'
 LIME, BLUE, GOLD = '#C7FD73', '#A7DCFF', '#FFD092'
