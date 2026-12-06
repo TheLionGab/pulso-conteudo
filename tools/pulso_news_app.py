@@ -238,7 +238,7 @@ def publish(ep, plan, publisher, g6_authorization=None):
 
 
 def default_publisher():
-    base = os.environ.get('PULSO_APP_DIR')
+    base = os.environ.get('PULSO_APP_REPO')
     return (Path(base) if base else Path.home() / 'Developer/Pulso-Do-Campo') / 'scripts/pulso-news/publicar.mjs'
 
 

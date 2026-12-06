@@ -1,7 +1,8 @@
 """Testes dos gates G4 (manifesto) e G5 (ep.json + dry-run do publicar.mjs).
 
 Sem rede, sem chave: mídia mínima gerada com ffmpeg (lavfi) e publicar.mjs falso num repo git temporário.
-Pulam se ffmpeg/ffprobe/node/git não estiverem no PATH.
+Pulam se ffmpeg/ffprobe/node/git não estiverem no PATH, exceto no CI (CI=true): lá a falta deles reprova,
+para o teste não sumir em silêncio.
 """
 import json
 import os
@@ -16,7 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 G4 = ROOT / "gates/g4_manifesto.py"
 G5 = ROOT / "gates/g5_ep_json.py"
 VOZ = json.loads((ROOT / "config/voz.json").read_text(encoding="utf-8"))
-TEM_FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
+NO_CI = os.environ.get("CI") == "true"
+TEM_FFMPEG = NO_CI or bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
 
 
 def ffmpeg(*args):
