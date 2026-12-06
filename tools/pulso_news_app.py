@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -236,13 +237,18 @@ def publish(ep, plan, publisher, g6_authorization=None):
         raise
 
 
+def default_publisher():
+    base = os.environ.get('PULSO_APP_DIR')
+    return (Path(base) if base else Path.home() / 'Developer/Pulso-Do-Campo') / 'scripts/pulso-news/publicar.mjs'
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=('prepare','publish'))
     parser.add_argument('episode', type=Path)
     parser.add_argument('--snapshot', help='Backup JSON completo obtido pelo Supabase CLI')
     parser.add_argument('--replace-id')
-    parser.add_argument('--publisher', type=Path, default=Path('/Users/mac/Developer/Pulso-Do-Campo/scripts/pulso-news/publicar.mjs'))
+    parser.add_argument('--publisher', type=Path, default=default_publisher())
     parser.add_argument('--g6-authorization', help='Caminho relativo; requer exceção expressa do dono no chat')
     args = parser.parse_args()
     ep = args.episode.resolve(strict=True)
