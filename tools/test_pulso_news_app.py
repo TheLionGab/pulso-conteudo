@@ -191,4 +191,20 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(app.load(self.ep,'out/publicacao/estado.json')['app']['phase'],'verified')
 
 
+class PublisherDefaultTest(unittest.TestCase):
+    SUFIXO = Path('scripts/pulso-news/publicar.mjs')
+
+    def test_env_definido_vence_o_home(self):
+        with patch.dict('os.environ', {'PULSO_APP_REPO': '/tmp/outro-app'}):
+            self.assertEqual(app.default_publisher(), Path('/tmp/outro-app') / self.SUFIXO)
+
+    def test_env_ausente_usa_home(self):
+        with patch.dict('os.environ', clear=True):
+            self.assertEqual(app.default_publisher(), Path.home() / 'Developer/Pulso-Do-Campo' / self.SUFIXO)
+
+    def test_env_vazio_usa_home(self):
+        with patch.dict('os.environ', {'PULSO_APP_REPO': ''}):
+            self.assertEqual(app.default_publisher(), Path.home() / 'Developer/Pulso-Do-Campo' / self.SUFIXO)
+
+
 if __name__=='__main__':unittest.main()
