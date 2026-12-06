@@ -137,7 +137,7 @@ def repo_falso(base, com_origin_main=True):
     return repo
 
 
-@unittest.skipUnless(TEM_FFMPEG and shutil.which("node") and shutil.which("git"), "ffmpeg/node/git ausentes")
+@unittest.skipUnless(NO_CI or (TEM_FFMPEG and shutil.which("node") and shutil.which("git")), "ffmpeg/node/git ausentes")
 class G5EpJson(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
