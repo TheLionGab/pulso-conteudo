@@ -7,6 +7,8 @@ on:
   pull_request:
     paths:
       - 'videos/pulso-brasil/**'
+      - 'tools/**'
+      - '.agents/skills/pulso-publicar/scripts/**'
       - '.github/workflows/testes.yml'
 
 permissions:
@@ -32,6 +34,32 @@ jobs:
       - name: unittest
         working-directory: videos/pulso-brasil
         run: python -m unittest discover -s testes -v
+
+  # unittest de tools/, tools/pulso-semanal e do pulso-publicar: sem rede, sem segredo. Só o Pillow é
+  # instalado (o render.py do pulso-semanal importa PIL); as fontes ficam fora do repo e os testes não as usam.
+  unittest-tools:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.12'
+      - name: Pillow
+        run: python -m pip install --disable-pip-version-check --quiet pillow==12.2.0
+      - name: unittest tools
+        working-directory: tools
+        run: python -m unittest discover -v
+      - name: unittest pulso-semanal
+        working-directory: tools/pulso-semanal
+        run: python -m unittest discover -v
+      - name: unittest pulso-publicar
+        working-directory: .agents/skills/pulso-publicar/scripts
+        run: python -m unittest discover -v
 
   # Prova que o Remotion instala, empacota e renderiza no mesmo Linux do diário (composição vazia:
   # sem material, voz nem segredo).
