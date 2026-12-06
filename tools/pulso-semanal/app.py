@@ -11,6 +11,7 @@ import argparse
 from datetime import datetime, timezone
 import hashlib
 import json
+import os
 from pathlib import Path
 import secrets
 import subprocess
@@ -22,7 +23,8 @@ from render import hash_arquivo, hash_pauta
 
 PROJETO = 'jgsmgvplwhisapvuqcji'
 ORIGEM = f'https://{PROJETO}.supabase.co/storage/v1/object/public/pulso-news/'
-PUBLICADOR = Path.home() / 'Developer/Pulso-Do-Campo/scripts/pulso-news/publicar.mjs'
+PUBLICADOR = (Path(os.environ.get('PULSO_APP_REPO') or Path.home() / 'Developer/Pulso-Do-Campo')
+              / 'scripts/pulso-news/publicar.mjs')
 CULTURAS = {'soja': 'soja', 'milho': 'milho', 'algod': 'algodao', 'trigo': 'trigo',
             'boi': 'pecuaria', 'gado': 'pecuaria', 'arroba': 'pecuaria', 'feij': 'feijao',
             'arroz': 'arroz', 'sorgo': 'sorgo'}
