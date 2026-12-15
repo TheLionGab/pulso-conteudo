@@ -6,6 +6,8 @@
     "soja02_amanhecer": "soja",
     "soja03_vagens": "soja",
     "chuva01_lavoura": "soja",
+    "cena_ceu_tempestade": "soja",
+    "cena14_chuva_lavoura": "soja",
     "graos02_moega": "soja",
     "silos03_interior": "soja",
     "cena01_amanhecer": "milho",
@@ -14,6 +16,9 @@
     "cena07_espigas": "milho",
     "graos03_mao": "milho",
     "milho02_lavoura": "milho",
-    "milho03_colheita": "milho"
+    "milho03_colheita": "milho",
+    "cena_gado_nelore_pasto": "boi",
+    "cena11_boi": "boi",
+    "cena_gado_curral": "boi"
   }
 }

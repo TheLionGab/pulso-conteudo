@@ -247,9 +247,29 @@ class Takes(unittest.TestCase):
         cultura = json.loads((ROOT / "config/clipes.json").read_text(encoding="utf-8"))["cultura"]
         for tema, takes in giro.CLIPES.items():
             self.assertEqual([t for t in takes if t not in manifesto], [], tema)
-            if tema in ("soja", "milho"):
+            if tema in ("soja", "milho", "boi"):
                 self.assertEqual([t for t in takes if cultura.get(t, tema) != tema], [], tema)
         self.assertEqual([t for t in cultura if t not in manifesto], [])
+
+    def clipes(self, itens):
+        pasta, historico = pasta_do_dia(itens)
+        self.assertEqual(escrever(pasta, historico, Gemini()), "regra")
+        e = json.loads((pasta / "episodio.json").read_text(encoding="utf-8"))
+        ids = {n["tema"]: n["cenas"] for n in e["noticias"]}
+        return e, {tema: {c["clipe"] for c in e["cenas"] if c["id"] in cenas} for tema, cenas in ids.items()}
+
+    def test_noticia_de_boi_mostra_boi_e_so_ela(self):
+        e, por_tema = self.clipes(NOTICIAS)
+        self.assertLessEqual(por_tema["boi"], set(giro.CLIPES["boi"]))
+        das_outras = {c["clipe"] for c in e["cenas"]} - por_tema["boi"]
+        self.assertFalse(das_outras & set(giro.CLIPES["boi"]))
+
+    def test_clima_de_seca_nao_mostra_chuva(self):
+        for titulo, tema in (("Estiagem em Mato Grosso atrasa 12% do plantio", "seca"),
+                             ("Chuva em Mato Grosso passa de 100 mm na semana", "clima")):
+            noticia = ("Canal Rural", titulo, f"{titulo}. O boletim do tempo saiu nesta segunda-feira para todo o Estado.")
+            _, por_tema = self.clipes([*NOTICIAS[:2], noticia])
+            self.assertLessEqual(por_tema["clima"], set(giro.CLIPES[tema]), titulo)
 
 
 class ChaveDoGemini(unittest.TestCase):
