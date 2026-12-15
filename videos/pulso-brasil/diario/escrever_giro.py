@@ -56,7 +56,15 @@ CLIPES = {
     "safra": ["colheita03_frota", "colheita02_graneleiro", "cena_trator_preparo", "cena_colheitadeira_longe"],
     "mercado": ["porto02_navio", "cena05_porto", "porto03_barcaca", "cena_porto_navio", "cena_rio_barcaca"],
 }
-SECA = re.compile(r"\b(?:secas?|estiagem|veranicos?|(?:falta|escassez) de chuvas?|sem chuvas?)\b", re.I)
+SECA = re.compile(r"\b(?:sec[ao]s?|estiagem|veranicos?|(?:falta|escassez) de chuvas?|sem chuvas?)\b", re.I)
+
+
+def de_seca(titulo):
+    """Título que fala de seca e não da chuva que volta ("Chuva põe fim à seca" usa take de chuva)."""
+    resto, achados = SECA.subn("", titulo)
+    return bool(achados) and not re.search(r"\bchuvas?\b", resto, re.I)
+
+
 NEUTROS = ["silos02_armazem", "cena_silos_metalicos", "cena03_silos", "cena_armazem_graos", "campo02_trator",
            "cena_trator_preparo", "estrada02_br163", "cena04_caminhoes", "cena_rodovia_caminhoes", "campo03_horizonte",
            "colheita03_frota", "cena_caminhao_carregando", "estrada03_posto", "porto02_navio"]
@@ -443,7 +451,7 @@ def montar(pasta, dia, historico, giro, lista, pares):
     temas = [i["tema"] for _, i in itens]
     nomes = [NOME_TEMA[t] for t in temas]
     culturas = {c for c in ("soja", "milho", "boi") if c in temas}
-    takes = ["seca" if i["tema"] == "clima" and SECA.search(i["titulo"]) else i["tema"] for _, i in itens]
+    takes = ["seca" if i["tema"] == "clima" and de_seca(i["titulo"]) else i["tema"] for _, i in itens]
     proibidos = {c for c, cultura in ler(ROOT / "config/clipes.json")["cultura"].items() if cultura not in culturas}
     usados = set()
 

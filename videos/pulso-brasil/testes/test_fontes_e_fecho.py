@@ -271,6 +271,12 @@ class Takes(unittest.TestCase):
             _, por_tema = self.clipes([*NOTICIAS[:2], noticia])
             self.assertLessEqual(por_tema["clima"], set(giro.CLIPES[tema]), titulo)
 
+    def test_chuva_que_encerra_a_seca_mostra_chuva(self):
+        for titulo, seca in (("Chuva põe fim à seca em Mato Grosso", False), ("Chuva volta após estiagem", False),
+                             ("Tempo seco segue em Mato Grosso", True), ("Falta de chuva atrasa o plantio", True),
+                             ("Frente fria chega ao Estado", False)):
+            self.assertIs(giro.de_seca(titulo), seca, titulo)
+
 
 class ChaveDoGemini(unittest.TestCase):
     def test_so_o_passo_do_giro_recebe_a_chave(self):
