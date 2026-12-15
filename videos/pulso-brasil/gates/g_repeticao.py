@@ -58,6 +58,12 @@ def grupo(publicado):
     return None
 
 
+def noticias_de(episodio):
+    """Links e títulos das notícias do giro, já normalizados."""
+    noticias = episodio.get("noticias") or []
+    return {n["url"].split("?")[0].rstrip("/") for n in noticias} | {normalizar(n["titulo"]) for n in noticias}
+
+
 def checar(episodio, publicados):
     data = date.fromisoformat(episodio["data"])
     publicados = list(publicados)
@@ -75,6 +81,9 @@ def checar(episodio, publicados):
                 raise ValueError(f"g_repeticao: {campo} já publicado em {publicado['data']}")
         if chaves(episodio) & chaves(publicado):
             raise ValueError(f"g_repeticao: mesmo número, fonte e data de {publicado['data']}")
+        repetida = noticias_de(episodio) & noticias_de(publicado)
+        if repetida:
+            raise ValueError(f"g_repeticao: notícia já dada em {publicado['data']}: {sorted(repetida)[0]!r}")
     meu_grupo = grupo(episodio)
     for publicado in recentes[:ULTIMOS_GRUPO]:
         if (data - date.fromisoformat(publicado["data"])).days > ULTIMOS_GRUPO:

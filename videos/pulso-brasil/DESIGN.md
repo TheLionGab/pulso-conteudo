@@ -16,7 +16,7 @@ do código.
 
 ## Regras de cada episódio
 
-1. **Um assunto por episódio.** Mercado (soja, PTAX) só entra quando é o assunto do dia.
+1. **Um assunto por episódio** (menos no giro do dia, abaixo). Mercado (soja, PTAX) só entra quando é o assunto do dia.
 2. **Um número manda.** O número do gancho é o mesmo que aparece nas cenas e na fala; números
    derivados (hoje/amanhã, parte do total) aparecem como parte dele, nunca como outro total.
 3. **Consequência primeiro.** O gancho fala do que muda para o produtor ("vai pulverizar
@@ -36,6 +36,22 @@ do código.
 10. **Abre rápido, fala pouco número.** Em episódio de preço, a fala da 1ª cena tem até 16 palavras
     (~5 s; a capa não fica parada) e cada cena fala no máximo 2 números. Num gráfico, diga o começo e
     o fim; os pontos do meio ficam só na tela.
+
+## Giro do dia
+
+Formato diário desde 15/12/2026 (dono: "passar informações com as notícias mais relevantes do dia e não falar a mesma
+coisa todos os dias"). `formato: "giro"` no episódio; `validar_giro` e `conferir_giro` em `episodio.py`. Só usa as cenas
+que já existem; as regras 2, 3 e 5 a 10 continuam valendo, e a 1 e a 4 dão lugar a estas:
+
+- **3 ou 4 notícias, uma por tema** (soja, milho, boi, algodão, insumo, frete, crédito, clima, câmbio, safra, mercado),
+  de até 2 dias, escolhidas pelo que mexe no bolso do produtor de MT. A mesma notícia não volta em 7 dias.
+- **Abertura** (`gancho_numero`): o número da notícia mais forte, fala de até 16 palavras, chamada "GIRO DO DIA".
+- **Duas cenas por notícia:** o fato, com o portal dito na fala, e o detalhe. Chamada "TEMA · 1 DE 3". Número grande na
+  tela quando a notícia tem um com até 9 caracteres; senão, um card.
+- **Preço em MT** (`cards`): dois preços do IMEA com a variação do dia, só de pregão que ainda não foi ao ar.
+- **Nada além da notícia:** número, nome e portal da fala e da tela têm de estar no texto do portal. Sem checklist,
+  previsão própria ou conselho de venda. Fonte e dia da notícia no rodapé.
+- **Fecho** de uma frase e a marca, como nos outros episódios.
 
 ## Como provar uma mudança visual
 

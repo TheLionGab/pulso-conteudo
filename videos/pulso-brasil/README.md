@@ -38,12 +38,18 @@ comando imprime o MP4 em `$TMPDIR/pulso-brasil.*/out/`, junto com capa, manifest
   novos (padrão 2500). Nunca troca de voz.
 
 Diário na nuvem: `.github/workflows/pulso-brasil-diario.yml` roda o mesmo
-`pulso-brasil.sh` no GitHub Actions (dados por `diario/coletar_dados.py`, o
-Claude só escreve `episodio.json` e `dossie.json`, acervo do bucket privado
+`pulso-brasil.sh` no GitHub Actions (dados por `diario/coletar_dados.py`, acervo do bucket privado
 `pulso-acervo` por `assets/baixar_acervo.py`, modelo sherpa-onnx do release do
-k2-fsa). Agenda: **05:45 Cuiabá** (cron `45 9 * * *`) (publicar automático com `PULSO_PUBLICAR_AGENDADO=true`).
+k2-fsa). Agenda: **04:40 e, de reserva, 05:20 Cuiabá** (publicar automático com `PULSO_PUBLICAR_AGENDADO=true`).
 Push no app: **06:00 Cuiabá** (`push-pulso-news-diario`, Pulso-Do-Campo). Reserva no Mac:
-`~/bin/lion-pulso-manha-diario` + `com.lion.pulso-manha-diario.plist` (05:30 e 06:00).
+`~/bin/lion-pulso-manha-diario` + `com.lion.pulso-manha-diario.plist` (05:10 e 05:40).
+
+Roteiro diário: `diario/escrever_giro.py <pasta> <AAAA-MM-DD> [historico.jsonl]`, o giro do dia (`DESIGN.md`, "Giro
+do dia"). `diario/noticias.py` escolhe as notícias de `fontes/portais-agro.json` por regra (relevância para MT, sem
+repetir em 7 dias); o Gemini redige (`GEMINI_API_KEY`) e os gates do render conferem, com até 6 tentativas; sem
+Gemini, a reserva monta com as frases dos portais, citados; sem 3 temas bons no dia sai 4 e o workflow usa
+`diario/escrever_episodio.py` (episódio de preço). `roteiro-origem.txt` diz quem escreveu, e o workflow abre issue
+quando não foi o Gemini. As instruções de redação são o `PROMPT` do script.
 O diário local do Mac (`agendado.sh`, 13:30) foi excluído em 01/12/2026; o diário roda só no workflow.
 Visual: `DESIGN.md` nesta pasta.
 `exemplos/2026-11-24-dolar-soja/` é o episódio-exemplo (forma e prova do workflow).
