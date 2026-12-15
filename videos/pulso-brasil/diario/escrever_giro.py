@@ -45,16 +45,26 @@ CLIPES = {
     "soja": ["soja03_vagens", "soja01_fileiras", "colheita02_graneleiro", "soja02_amanhecer", "graos02_moega", "colheita03_frota",
              "silos03_interior", "cena09_plantio_soja", "chuva01_lavoura"],
     "milho": ["milho02_lavoura", "cena07_espigas", "milho03_colheita", "cena01_amanhecer", "graos03_mao", "cena02_colheitadeira", "cena06_graos"],
-    "boi": ["campo03_horizonte", "cena_ceu_nuvens_cerrado", "cena_caminhao_carregando", "estrada02_br163"],
-    "algodao": ["campo03_horizonte", "cena_rodovia_caminhoes", "cena_ceu_nuvens_cerrado"],
-    "insumo": ["campo02_trator", "cena_trator_preparo", "estrada03_posto"],
-    "frete": ["estrada02_br163", "cena_rodovia_caminhoes", "cena04_caminhoes", "porto03_barcaca"],
+    "boi": ["cena_gado_nelore_pasto", "cena11_boi", "cena_gado_curral"],
+    "algodao": ["campo03_horizonte", "cena_rodovia_caminhoes", "cena_ceu_nuvens_cerrado", "cena_ceu_por_do_sol"],
+    "insumo": ["campo02_trator", "cena_trator_preparo", "estrada03_posto", "cena_solo_vermelho_preparado"],
+    "frete": ["estrada02_br163", "cena_rodovia_caminhoes", "cena04_caminhoes", "porto03_barcaca", "cena_rio_barcaca", "cena_estrada_poeira"],
     "credito": ["silos02_armazem", "campo02_trator", "cena_silos_metalicos", "cena_armazem_graos"],
-    "clima": ["chuva02_nuvens", "chuva01_lavoura", "chuva03_gotas", "cena_ceu_nuvens_cerrado"],
+    "clima": ["chuva02_nuvens", "chuva01_lavoura", "chuva03_gotas", "cena_ceu_nuvens_cerrado", "cena_ceu_tempestade", "cena14_chuva_lavoura"],
+    "seca": ["cena_solo_rachado", "cena_pasto_seco", "cena_ceu_por_do_sol"],  # não é tema: é a notícia de clima que fala de seca
     "cambio": ["porto02_navio", "cena_porto_navio", "cena05_porto"],
-    "safra": ["colheita03_frota", "colheita02_graneleiro", "cena_trator_preparo"],
-    "mercado": ["porto02_navio", "cena05_porto", "porto03_barcaca", "cena_porto_navio"],
+    "safra": ["colheita03_frota", "colheita02_graneleiro", "cena_trator_preparo", "cena_colheitadeira_longe"],
+    "mercado": ["porto02_navio", "cena05_porto", "porto03_barcaca", "cena_porto_navio", "cena_rio_barcaca"],
 }
+SECA = re.compile(r"\b(?:sec[ao]s?|estiagem|veranicos?|(?:falta|escassez) de chuvas?|sem chuvas?)\b", re.I)
+
+
+def de_seca(titulo):
+    """Título que fala de seca e não da chuva que volta ("Chuva põe fim à seca" usa take de chuva)."""
+    resto, achados = SECA.subn("", titulo)
+    return bool(achados) and not re.search(r"\bchuvas?\b", resto, re.I)
+
+
 NEUTROS = ["silos02_armazem", "cena_silos_metalicos", "cena03_silos", "cena_armazem_graos", "campo02_trator",
            "cena_trator_preparo", "estrada02_br163", "cena04_caminhoes", "cena_rodovia_caminhoes", "campo03_horizonte",
            "colheita03_frota", "cena_caminhao_carregando", "estrada03_posto", "porto02_navio"]
@@ -440,7 +450,8 @@ def montar(pasta, dia, historico, giro, lista, pares):
         itens.append((n, por_id[n["id"]]))
     temas = [i["tema"] for _, i in itens]
     nomes = [NOME_TEMA[t] for t in temas]
-    culturas = {c for c in ("soja", "milho") if c in temas}
+    culturas = {c for c in ("soja", "milho", "boi") if c in temas}
+    takes = ["seca" if i["tema"] == "clima" and de_seca(i["titulo"]) else i["tema"] for _, i in itens]
     proibidos = {c for c, cultura in ler(ROOT / "config/clipes.json")["cultura"].items() if cultura not in culturas}
     usados = set()
 
@@ -463,7 +474,7 @@ def montar(pasta, dia, historico, giro, lista, pares):
     if not abre["numero"]:
         raise ValueError("a 1ª notícia precisa de `numero`: o vídeo abre por ele")
     fonte_de = lambda i: f"{i['portal']} · {i['publicado_em'][8:10]}/{i['publicado_em'][5:7]}"
-    cena("intro", marcar(giro["gancho_fala"]), temas[0],
+    cena("intro", marcar(giro["gancho_fala"]), takes[0],
          {"tipo": "gancho_numero", "fonte": fonte_de(item_abre), "chamada": "GIRO DO DIA", "titulo": sem_ponto(giro["gancho_titulo"]),
           "numero": abre["numero"], "rotulo": abre["rotulo"]})
     for k, (n, i) in enumerate(itens, 1):
@@ -476,8 +487,8 @@ def montar(pasta, dia, historico, giro, lista, pares):
         else:  # o número da 1ª notícia já abriu o vídeo
             fato = {"tipo": "cards", "titulo": sem_ponto(n["titulo1"]),
                     "itens": [{"titulo": sem_ponto(n["apoio1"]), "rotulo": i["portal"].upper(), "cor": "verde"}]}
-        cena(ids[0], falas[0], i["tema"], {"fonte": fonte_de(i), "chamada": chamada, **fato})
-        cena(ids[1], falas[1], i["tema"],
+        cena(ids[0], falas[0], takes[k - 1], {"fonte": fonte_de(i), "chamada": chamada, **fato})
+        cena(ids[1], falas[1], takes[k - 1],
              {"tipo": "cards", "fonte": fonte_de(i), "chamada": chamada, "titulo": sem_ponto(n["titulo2"]),
               "itens": [{"titulo": sem_ponto(n["apoio2"]), "rotulo": i["portal"].upper(), "cor": "ouro"}]})
         noticias.append({"url": i["url"], "titulo": i["titulo"], "portal": i["portal"], "tema": i["tema"],

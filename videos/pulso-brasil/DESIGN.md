@@ -51,7 +51,8 @@ que já existem; as regras 2, 3 e 5 a 10 continuam valendo, e a 1 e a 4 dão lug
 - **Portais diferentes:** cada notícia de um portal, com no máximo um repetido quando o dia deixa (dono, 15/12/2026:
   "mais informações com mais fontes"). A lista fixa de feeds é `FEEDS_PORTAIS`, em `diario/coletar_dados.py`.
 - **Takes do acervo por tema:** `CLIPES` em `diario/escrever_giro.py`; a cultura de cada take é a de
-  `config/clipes.json`. Boi e algodão não têm take próprio em 15/12/2026 e usam campo, céu e estrada.
+  `config/clipes.json`. Boi tem 3 takes próprios desde 15/12/2026; algodão não tem e usa campo, céu e estrada. Notícia de
+  clima que fala de seca no título usa os takes de seca, não os de chuva.
 - **Abertura** (`gancho_numero`): o número da notícia mais forte, fala de até 16 palavras, chamada "GIRO DO DIA".
 - **Duas cenas por notícia:** o fato, com o portal dito na fala, e o detalhe. Chamada "TEMA · 1 DE 3". Número grande na
   tela quando a notícia tem um com até 9 caracteres; senão, um card.
