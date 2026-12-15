@@ -624,6 +624,7 @@ PORTAIS_BYTES_MAX = 2_000_000
 MATERIA_RESUMO_CURTO = 250
 MATERIA_MAX = 900
 MATERIA_PARAGRAFO = 60  # menos que isso é legenda, crédito ou botão
+MATERIA_FUNDO_MAX = 200  # marcas abertas ao mesmo tempo; a página de um portal comum fica bem abaixo
 MATERIAS_LIDAS = 40
 MATERIAS_PRAZO_S = 120
 # Assunto do produtor de MT (a roda da pauta). Item sem nenhum fica fora: "décimo terceiro" e "IA e empregos" não
@@ -730,6 +731,8 @@ class _Paragrafos(html.parser.HTMLParser):
             return
         self.n += 1
         self.pilha.append((tag, self.n))
+        if len(self.pilha) > MATERIA_FUNDO_MAX:  # página quebrada: cada marca varre a pilha e o prazo só vale entre páginas
+            raise ValueError("página com marcas demais abertas")
 
     def handle_endtag(self, tag):
         if tag == "p":

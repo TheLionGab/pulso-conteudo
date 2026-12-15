@@ -57,6 +57,10 @@ class CorpoDaMateria(unittest.TestCase):
         self.assertEqual(self.ler("https://b.test/x"), "")
         self.assertEqual(coleta._corpo_da_materia(PAGINA, "Dólar fecha em alta com fala do Fed"), "")
 
+    def test_pagina_com_marcas_sem_fim_e_abandonada(self):
+        with self.assertRaisesRegex(ValueError, "marcas demais"):
+            coleta._corpo_da_materia("<div>" * 50_000 + PAGINA, self.ITEM["titulo"])
+
     def test_completa_so_o_resumo_curto_e_pagina_ruim_nao_derruba(self):
         longo = "x" * coleta.MATERIA_RESUMO_CURTO
         itens = [{"resumo": r, "relevancia": n, "mt": False, "url": u} for n, (r, u) in
@@ -126,6 +130,16 @@ class Previsao(unittest.TestCase):
         self.assertIn("a tela dá como feito", " ".join(giro.problemas_de_forma(r, lista, [])))
         r["noticias"][0]["rotulo"] = "DA SAFRA PODE SER VENDIDA"
         self.assertNotIn("a tela dá como feito", " ".join(giro.problemas_de_forma(r, lista, [])))
+
+
+    def test_reserva_nao_mostra_nem_abre_com_numero_previsto(self):
+        previsto = ("Globo Rural", "Produtores de MT podem vender 99,5% da soja neste ciclo", "O levantamento da semana mostra o movimento no campo.")
+        pasta, historico = pasta_do_dia([previsto, *NOTICIAS[1:]])
+        self.assertEqual(escrever(pasta, historico, Gemini()), "regra")
+        episodio = json.loads((pasta / "episodio.json").read_text(encoding="utf-8"))
+        self.assertNotIn("99,5%", [c.get("numero") for c in episodio["cenas"]])
+        self.assertNotIn("99,5%", episodio["roteiro"][0][1])
+        self.assertIn("soja", [n["tema"] for n in episodio["noticias"]])
 
 
 class RespostaForaDoEsquema(unittest.TestCase):

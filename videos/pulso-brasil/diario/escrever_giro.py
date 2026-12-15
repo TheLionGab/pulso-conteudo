@@ -236,6 +236,8 @@ def giro_por_regra(lista, bloqueados, quantas):
             continue
         artigo = "a" if item["portal"].startswith("Agência") else "o"
         numero, escala = numero_de_tela(titulo)
+        if numero and ainda_nao_aconteceu(numero, item):  # sem número grande, a notícia também não vira a abertura
+            numero = escala = ""
         nome = NOME_TEMA[item["tema"]]
         prontas.append({"id": item["id"], "_tema": item["tema"], "_portal": item["portal"], "titulo1": f"{nome.capitalize()}: o que aconteceu",
                         "titulo2": f"{nome.capitalize()}: o que se sabe", "apoio1": titulo, "apoio2": min(detalhe.strip(" .").split(". "), key=len), "numero": numero,
