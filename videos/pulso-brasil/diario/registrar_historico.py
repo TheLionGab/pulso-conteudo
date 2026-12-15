@@ -28,6 +28,8 @@ def registrar(episodio, historico, dia):
         if antigo.get("data") == dia and antigo.get("pauta_id") == ep["pauta_id"]:
             return False
     registro = {"data": dia, **{campo: ep[campo] for campo in CAMPOS}}
+    if ep.get("noticias"):  # giro: a notícia dada não volta em 7 dias (gates/g_repeticao.py)
+        registro["noticias"] = [{"url": n["url"], "titulo": n["titulo"]} for n in ep["noticias"]]
     if texto and not texto.endswith("\n"):
         texto += "\n"
     arquivo.write_text(texto + json.dumps(registro, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")

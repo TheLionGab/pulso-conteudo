@@ -9,8 +9,9 @@ Um produto só: o **Pulso Brasil**, vídeo diário que entra no app Pulso do Cam
 
 | Peça | Onde | Quem dispara |
 |---|---|---|
-| Molde do vídeo diário | `videos/pulso-brasil/` | `.github/workflows/pulso-brasil-diario.yml`, cron `45 9 * * *` (05:45 Cuiabá) |
-| Disparo de reserva no Mac | `~/bin/lion-pulso-manha-diario` (launchd `com.lion.pulso-manha-diario`) | 05:30 e 06:00 |
+| Molde do vídeo diário | `videos/pulso-brasil/` | `.github/workflows/pulso-brasil-diario.yml`, crons `40 8` e `20 9` (04:40 e 05:20 Cuiabá) |
+| Roteiro | `videos/pulso-brasil/diario/escrever_giro.py` (giro de 3 ou 4 notícias; Gemini, com reserva por regra) | o workflow |
+| Disparo de reserva no Mac | `~/bin/lion-pulso-manha-diario` (launchd `com.lion.pulso-manha-diario`) | 05:10 e 05:40 |
 | Publicar no app | `scripts/pulso-news/publicar.mjs` da `main` do Pulso-Do-Campo | o workflow, com gates verdes |
 | Push do episódio | cron `push-pulso-news-diario` no Supabase do app | 06:00 Cuiabá |
 | Semanal | `tools/pulso-semanal/` (launchd `com.lion.pulso-news-semanal`) | domingo |

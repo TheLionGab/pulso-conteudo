@@ -49,8 +49,8 @@ Curtidas: 0 a 3 por Reel (15 no do app). Nenhum comentário.
 
 ## Onde virou regra
 
-- `diario/pauta.md` passo 2: dentro da roda de grupos, dois preços opostos e reais na unidade do
-  produtor; dólar com variação de 1% ou mais em 5 pregões fura a roda; capa curta com movimento.
+- `diario/escrever_giro.py`: capa curta com número e verbo, preço em reais na unidade do produtor (desde 15/12/2026;
+  antes era a roda de grupos de `diario/pauta.md`, que está no histórico do Git).
 - `episodio.py` `validar_capa` (episódios a partir de 03/12): título da 1ª cena com até 8 palavras (número com vírgula conta 1; "R$" não conta), sem
   nome de órgão nem "boletim".
 

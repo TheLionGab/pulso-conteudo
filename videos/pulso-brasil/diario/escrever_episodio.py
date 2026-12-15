@@ -19,6 +19,12 @@ NEUTROS = ["cena_ceu_nuvens_cerrado", "campo03_horizonte", "cena_rodovia_caminho
 UNIDADES = ["zero","um","dois","três","quatro","cinco","seis","sete","oito","nove","dez","onze","doze","treze","quatorze","quinze","dezesseis","dezessete","dezoito","dezenove"]
 DEZENAS = ["","","vinte","trinta","quarenta","cinquenta","sessenta","setenta","oitenta","noventa"]
 CENTENAS = ["","cento","duzentos","trezentos","quatrocentos","quinhentos","seiscentos","setecentos","oitocentos","novecentos"]
+# Só assinante vê o vídeo até o fim (a prévia grátis para em 20 s): o fecho serve a quem já tem o Pro e não vende
+# o Pro (dono, 15/12/2026). "Cotações" é o nome da aba do app.
+FECHO_TELA = "A cotação da sua praça está na aba Cotações."
+FECHO = f"{FECHO_TELA} Amanhã cedo tem mais."
+SELO = "AMANHÃ CEDO TEM MAIS"
+FECHO_LEGENDA = "A cotação da sua praça está no app Pulso do Campo."  # o Instagram é para quem ainda não tem o app
 SEMANA = ["segunda-feira","terça-feira","quarta-feira","quinta-feira","sexta-feira","sábado","domingo"]
 # cultura -> (artigo + nome, unidade, tamanho do lote, lote por extenso); todas as unidades são femininas
 PRODUTO = {
@@ -296,8 +302,8 @@ def montar(pasta, dia, linhas):
           "itens": [{"titulo": "Preço da sua praça", "cor": "verde"},
                     {"titulo": "Menos frete, descontos e prazo", "cor": "cinza"}]})
     completar(roteiro)
-    cena("fecho", "No Pulso Pro, veja a cotação da sua praça, não a média.",
-         {"tipo": "fecho_app", "fonte": "Voz sintética.", "selo": "PULSO DO CAMPO · PULSO PRO"})
+    cena("fecho", FECHO,
+         {"tipo": "fecho_app", "fonte": "Voz sintética.", "selo": SELO})
 
     cabeca = "%s, %s · %s" % (SEMANA[data.weekday()].split("-")[0].upper(), data.strftime("%d/%m/%Y"),
                               CULTURA_TXT.get(cultura, cultura).upper())
@@ -315,9 +321,9 @@ def montar(pasta, dia, linhas):
             dado_curto, unidade, txt_baixa, txt_alta, pracas_n, lote_fala, txt_lote),
         "legenda_instagram": "%s.\n\n%s: %s por %s.\n%s: %s por %s.\nDiferença: %s por %s, ou %s em %s.\n%s%s\n"
                              "IMEA é indicador, não preço de balcão. Não é recomendação de venda.\n\n"
-                             "No Pulso Pro, veja a cotação da sua praça, não a média.\n\n#agro #matogrosso #%s #pulsodocampo\n" % (
+                             "%s\n\n#agro #matogrosso #%s #pulsodocampo\n" % (
                                  titulo, alta["localidade"], txt_alta, unidade, baixa["localidade"], txt_baixa, unidade,
-                                 txt_amp, unidade, txt_lote, lote_fala, extra_media, extra_noticia, CULTURA_TXT.get(cultura, cultura)),
+                                 txt_amp, unidade, txt_lote, lote_fala, extra_media, extra_noticia, FECHO_LEGENDA, CULTURA_TXT.get(cultura, cultura)),
         "fontes": [
             {"nome": "IMEA", "url": "https://www.imea.com.br/", "data": data_dado},
             {"nome": "Banco Central do Brasil", "url": "https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/", "data": cambio_dia},
@@ -327,7 +333,7 @@ def montar(pasta, dia, linhas):
                  "corpo": "IMEA de %s: de %s a %s por %s. Veja a sua praça." % (dado_curto, txt_baixa, txt_alta, unidade)},
         "roteiro": roteiro,
         "cenas": cenas,
-        "cta_final": "No Pulso Pro, veja a cotação da sua praça, não a média.",
+        "cta_final": FECHO_TELA,
     }
     motivo = "Praça do arquivo de mercado; a âncora de frescor é a série de câmbio do arquivo."
     base_resumo = ["resumo_pracas", cultura]

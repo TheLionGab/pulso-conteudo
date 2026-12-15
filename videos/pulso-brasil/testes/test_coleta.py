@@ -21,6 +21,8 @@ def carregar(nome, caminho):
 
 coleta = carregar('coletar_dados', 'diario/coletar_dados.py')
 BAIXAR_REAL = coleta.baixar  # os testes trocam coleta.baixar por um falso; este fica para o caso do erro de rede
+LER_MATERIA_REAL = coleta._ler_materia
+coleta._ler_materia = lambda item: ''  # sem rede: a página da matéria só é lida em test_fontes_e_fecho.py
 acervo = carregar('baixar_acervo', 'assets/baixar_acervo.py')
 publicado = carregar('ja_publicado', 'diario/ja_publicado.py')
 historico = carregar('registrar_historico', 'diario/registrar_historico.py')

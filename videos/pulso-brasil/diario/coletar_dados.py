@@ -34,6 +34,7 @@ import datetime as dt
 import email.utils
 import hashlib
 import html
+import html.parser
 import http.client
 import json
 import os
@@ -604,14 +605,28 @@ FEEDS_PORTAIS = (
     ("AgFeed", "https://agfeed.com.br/feed/"),
     ("Portal do Agronegócio", "https://www.portaldoagronegocio.com.br/feed"),
     ("Compre Rural", "https://www.comprerural.com/feed/"),
+    # Dono, 15/12/2026: "mais informações com mais fontes, como Globo Rural, Notícias Agrícolas". Lidos nesse dia.
+    ("Notícias Agrícolas · Soja", "https://www.noticiasagricolas.com.br/noticias/soja.rss"),
+    ("Notícias Agrícolas · Milho", "https://www.noticiasagricolas.com.br/noticias/milho.rss"),
+    ("Cepea", "https://www.cepea.org.br/rss.php"),
+    ("Cenário MT", "https://cenariomt.com.br/agro/feed/"),
+    ("Giro do Boi", "https://girodoboi.canalrural.com.br/feed/"),
 )
-# Sem feed público em 03/12/2026: Cepea, Conab, Embrapa, Imea e Cultivar. Broadcast (só coluna de opinião) e
+# Sem feed público em 15/12/2026: Conab, Embrapa, Imea, CNA, Scot e DBO. Broadcast (só coluna de opinião) e
 # InfoMoney (1 item em 4 dias) ficam de fora.
 PORTAIS_DIAS = 3  # itens publicados até 3 dias antes do Dia
 PORTAIS_POR_FEED = 8  # itens do assunto do produtor por feed
-PORTAIS_MAX = 60  # no arquivo, os mais quentes e relevantes primeiro
+PORTAIS_MAX = 100  # no arquivo, os mais quentes e relevantes primeiro
 PORTAIS_RESUMO_MAX = 600
 PORTAIS_BYTES_MAX = 2_000_000
+# Feed com resumo curto (Notícias Agrícolas manda só o título; Canal Rural, uma linha): o começo da própria matéria
+# completa o resumo. Só link que já passou pela lista fixa, sem seguir para outro site.
+MATERIA_RESUMO_CURTO = 250
+MATERIA_MAX = 900
+MATERIA_PARAGRAFO = 60  # menos que isso é legenda, crédito ou botão
+MATERIA_FUNDO_MAX = 200  # marcas abertas ao mesmo tempo; a página de um portal comum fica bem abaixo
+MATERIAS_LIDAS = 40
+MATERIAS_PRAZO_S = 120
 # Assunto do produtor de MT (a roda da pauta). Item sem nenhum fica fora: "décimo terceiro" e "IA e empregos" não
 # viram notícia quentinha que o episódio teria de citar.
 ASSUNTOS_PORTAIS = {
@@ -697,6 +712,99 @@ def _itens_feed(corpo):
                link.get("href") if link is not None else None, item.findtext(f"{atom}updated") or item.findtext(f"{atom}published"))
 
 
+class _Paragrafos(html.parser.HTMLParser):
+    """Texto de cada <p>, agrupado pelo elemento que o contém: o corpo da matéria é o grupo com mais texto."""
+    FORA = {"script", "style", "nav", "header", "footer", "aside", "form", "figure", "blockquote"}
+    SEM_FIM = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.pilha, self.grupos, self.atual, self.n = [], {}, None, 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in self.SEM_FIM:
+            return
+        if tag == "p":
+            self.fechar()
+            if not any(t in self.FORA for t, _ in self.pilha):
+                self.atual = (self.pilha[-1][1] if self.pilha else 0, [])
+            return
+        self.n += 1
+        self.pilha.append((tag, self.n))
+        if len(self.pilha) > MATERIA_FUNDO_MAX:  # página quebrada: cada marca varre a pilha e o prazo só vale entre páginas
+            raise ValueError("página com marcas demais abertas")
+
+    def handle_endtag(self, tag):
+        if tag == "p":
+            self.fechar()
+        elif any(t == tag for t, _ in self.pilha):
+            if tag not in ("a", "b", "strong", "em", "i", "u", "span"):  # fim do bloco fecha o <p> que ficou aberto
+                self.fechar()
+            while self.pilha.pop()[0] != tag:
+                pass
+
+    def handle_data(self, texto):
+        if self.atual and not any(t in self.FORA for t, _ in self.pilha):
+            self.atual[1].append(texto)
+
+    def fechar(self):
+        if self.atual:
+            grupo, partes = self.atual
+            self.grupos.setdefault(grupo, []).append(" ".join("".join(partes).split()))
+        self.atual = None
+
+
+def _corpo_da_materia(pagina, titulo):
+    """Começo da matéria (parágrafos inteiros, até MATERIA_MAX) ou "" se o texto não é o do título."""
+    leitor = _Paragrafos()
+    leitor.feed(pagina)
+    leitor.fechar()
+    corpo = max(leitor.grupos.values(), key=lambda g: sum(map(len, g)), default=[])
+    saida = ""
+    for paragrafo in corpo:
+        p = _texto_limpo(html.escape(paragrafo), MATERIA_MAX)
+        if len(p) < MATERIA_PARAGRAFO or not p.endswith((".", "!", "…")) or re.match(r"(?i)leia (?:também|mais)|veja também|publicidade", p):
+            continue
+        if saida and len(saida) + len(p) + 1 > MATERIA_MAX:
+            break
+        saida = f"{saida} {p}".strip()
+    # Duas palavras do título no texto: barra aviso de cookie, chamada de outra matéria e página de assinatura.
+    return saida if len(_palavras_titulo(titulo) & _palavras_titulo(saida)) >= 2 else ""
+
+
+def _ler_materia(item):
+    """Página da matéria no mesmo site do feed; redirecionada para outro site, não vale."""
+    pedido = Request(item["url"], headers={"User-Agent": "Mozilla/5.0 (compatible; FeedReader/1.0)", "Accept": "text/html"})
+    with urlopen(pedido, timeout=10) as r:
+        if (urlsplit(r.geturl()).hostname or "").removeprefix("www.") != item["host"].removeprefix("www."):
+            return ""
+        corpo = r.read(PORTAIS_BYTES_MAX + 1)
+        codificacao = r.headers.get_content_charset() or "utf-8"
+    if corpo[:2] == b"\x1f\x8b":
+        corpo = zlib.decompressobj(16 + zlib.MAX_WBITS).decompress(corpo, PORTAIS_BYTES_MAX)
+    return _corpo_da_materia(corpo[:PORTAIS_BYTES_MAX].decode(codificacao, errors="replace"), item["titulo"])
+
+
+def completar_resumos(itens, ler=None):
+    """Troca o resumo curto pelo começo da matéria, na ordem de importância; página que falha fica como veio."""
+    ler = ler or _ler_materia
+    lidas, limite = 0, time.monotonic() + MATERIAS_PRAZO_S
+    for item in sorted(itens, key=lambda i: i["relevancia"], reverse=True):
+        if len(item["resumo"]) >= MATERIA_RESUMO_CURTO:
+            continue
+        if lidas >= MATERIAS_LIDAS or time.monotonic() > limite:
+            break
+        lidas += 1
+        try:
+            corpo = ler(item)
+        except Exception:  # uma página ruim não derruba a coleta
+            continue
+        if len(corpo) > len(item["resumo"]):
+            item["resumo"], item["resumo_de"] = corpo, "matéria"
+            item["mt"] = item["mt"] or bool(re.search(MT, corpo.casefold()))
+    return lidas
+
+
 def coletar_portais(ctx, feeds=None):
     """Título, resumo e link dos últimos PORTAIS_DIAS dias de cada feed da lista fixa. Feed que falha é pulado."""
     feeds = FEEDS_PORTAIS if feeds is None else feeds
@@ -737,10 +845,13 @@ def coletar_portais(ctx, feeds=None):
     if not itens:
         raise SemFonte("nenhum item de portal nos últimos dias")
     itens = _ranquear(itens)
+    completar_resumos(itens)
     consulta = "".join(f"GET {url}\n" for _, url in feeds) + (
         f"# Itens publicados de {inicio} a {dia}, até {PORTAIS_POR_FEED} do assunto do produtor por feed e"
         f" {PORTAIS_MAX} no total; link só https e do host do feed.\n"
         "# Resumo sem HTML, aspas duplas trocadas por simples, até 600 caracteres.\n"
+        f"# Resumo do feed com menos de {MATERIA_RESUMO_CURTO} caracteres: começo da própria matéria, até {MATERIA_MAX}"
+        " (resumo_de: matéria).\n"
         "# assuntos: regex ASSUNTOS_PORTAIS no título e resumo; mt: cita MT ou cidade-polo; repercussao: outros portais"
         " com título parecido (Jaccard >= 0,5); relevancia = assuntos + 2*mt + 2*repercussao.\n")
     dados = {"consulta_em": agora_utc(), "origem": "feeds RSS públicos de portais do agro (lista fixa no coletor)",

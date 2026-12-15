@@ -168,6 +168,12 @@ def validar_forma(episodio):
     só aos 32 s: a pauta pedia, mas nada reprovava.
     """
     cenas = episodio["cenas"]
+    if e_giro(episodio):
+        validar_giro(episodio)
+        validar_numeros_chave(episodio)
+        validar_semana(episodio)
+        validar_capa(cenas[0])
+        return
     assunto = f"{episodio.get('pauta_id', '')} {episodio.get('tema', '')} {episodio.get('titulo', '')}"
     acoes = [i for i, c in enumerate(cenas) if c["tipo"] == "checklist_acao"]
     # Preço: assunto de mercado, cena com fonte de cotação e valor em moeda na tela ("Chuva no plantio da soja",
@@ -192,6 +198,144 @@ def validar_forma(episodio):
         validar_capa(cenas[0])
 
 
+GIRO_NOTICIAS = (3, 4)
+GIRO_IDADE = 2  # dias: hoje, ontem e anteontem
+
+
+def e_giro(episodio):
+    """Formato giro do dia (DESIGN.md, "Giro do dia"): 3 ou 4 notícias de temas diferentes e os preços."""
+    return episodio.get("formato") == "giro"
+
+
+def falas_por_cena(episodio):
+    trechos = {}
+    for cena, texto, _ in episodio["roteiro"]:  # uma cena pode ter mais de um trecho, em bloco
+        trechos[cena] = f"{trechos.get(cena, '')} {texto}".strip()
+    return trechos
+
+
+def validar_giro(episodio):
+    """Regras do giro no lugar da regra 1 (um assunto) e da 4 (ação ou R$ até a 3ª cena): dono, 15/12/2026,
+    "passar informações com as notícias mais relevantes do dia e não falar a mesma coisa todos os dias"."""
+    cenas, noticias, trechos = episodio["cenas"], episodio.get("noticias") or [], falas_por_cena(episodio)
+    if not episodio["pauta_id"].startswith("giro-"):
+        raise ValueError("giro: o pauta_id começa por giro-<tema da 1ª notícia>")
+    if not GIRO_NOTICIAS[0] <= len(noticias) <= GIRO_NOTICIAS[1]:
+        raise ValueError(f"giro: {len(noticias)} notícia(s); são de {GIRO_NOTICIAS[0]} a {GIRO_NOTICIAS[1]}")
+    for campo in ("url", "tema"):
+        if len({n[campo] for n in noticias}) != len(noticias):
+            raise ValueError(f"giro: duas notícias com o mesmo {campo}")
+    ids = {c["id"] for c in cenas}
+    for n in noticias:
+        if not n.get("cenas") or set(n["cenas"]) - ids:
+            raise ValueError(f"giro: notícia {n['titulo']!r} sem cena própria")
+    livres = ids - {c for n in noticias for c in n["cenas"]}
+    for c in cenas:
+        if c["id"] in livres and c["tipo"] != "fecho_app" and not FONTE_MERCADO.search(c.get("fonte", "")):
+            raise ValueError(f"giro: {c['id']}: cena que não é de notícia, de preço (IMEA/PTAX) nem o fecho")
+        if c["tipo"] == "checklist_acao":
+            raise ValueError(f"giro: {c['id']}: sem checklist_acao; o giro conta o que aconteceu")
+        if len(c.get("itens", [])) > ITENS_MAX:
+            raise ValueError(f"giro: {c['id']}: no máximo {ITENS_MAX} itens (DESIGN regra 5)")
+        numero = c.get("numero", "") if c["tipo"] == "gancho_numero" else ""
+        if len(numero) > GIRO_NUMERO:
+            raise ValueError(f"giro: {c['id']}: numero {numero!r} tem mais de {GIRO_NUMERO} caracteres e não cabe na tela")
+    abertura = fala(trechos[cenas[0]["id"]]).split()
+    if len(abertura) > FALA_ABERTURA:
+        raise ValueError(f"giro: abertura com {len(abertura)} palavras faladas; até {FALA_ABERTURA} (DESIGN regra 10)")
+    for cid, texto in trechos.items():
+        if len(numeros_falados(texto)) > NUMEROS_POR_FALA:
+            raise ValueError(f"giro: {cid}: mais de {NUMEROS_POR_FALA} números falados (DESIGN regra 10)")
+
+
+GIRO_NUMERO = 9
+POR_EXTENSO = set("""dois duas três quatro cinco seis sete oito nove dez onze doze treze quatorze catorze quinze dezesseis
+dezessete dezoito dezenove vinte trinta quarenta cinquenta sessenta setenta oitenta noventa cem cento duzentos duzentas
+trezentos trezentas quatrocentos quinhentos metade dobro triplo terço terços""".split())
+ESCALAS = {"mil": 10**3, "mi": 10**6, "milhão": 10**6, "milhões": 10**6, "bi": 10**9, "bilhão": 10**9, "bilhões": 10**9,
+           "tri": 10**12, "trilhão": 10**12, "trilhões": 10**12}
+ESCALA = "|".join(sorted(ESCALAS, key=len, reverse=True))
+NUMERO_ESCALADO = re.compile(rf"(\d+(?:\.\d{{3}})*(?:,\d+)?)(?:\s+({ESCALA})\b)?", re.I)
+# "três milhões", "um bilhão", "cem mil": sem algarismo, a quantidade e a escala têm de vir juntas do portal.
+# "Um" e "uma" só contam aqui: sozinhos são artigo ("um volume menor") e reprovariam texto certo.
+ESCALA_FALADA = re.compile(rf"(?<!\d )\b(?:([^\W\d]+)\s+)?\b({ESCALA})\b", re.I)
+
+
+def valores_com_escala(texto):
+    """{valor: como está escrito}; "27,6 bilhões" e "27,6 milhões" são valores diferentes, "70 mil" e "70.000" o mesmo."""
+    return {round(float(n.replace(".", "").replace(",", ".")) * ESCALAS.get(e.casefold(), 1), 4): f"{n} {e}".strip()
+            for n, e in NUMERO_ESCALADO.findall(texto)}
+
+
+def escalas_faladas(texto):
+    """Pares (quantidade, escala) sem algarismo; em "cerca de mil" a palavra de antes não é quantidade e fica vazia."""
+    return {(q.casefold() if q.casefold() in POR_EXTENSO | {"um", "uma"} else "", ESCALAS[e.casefold()])
+            for q, e in ESCALA_FALADA.findall(texto)}
+
+
+def frases_da_tela(cena):
+    """Textos da cena como aparecem; o número grande vai junto do rótulo, que traz a escala ("R$ 27,6" + "BILHÕES")."""
+    livres = {k: v for k, v in cena.items() if k not in ("id", "tipo", "clipe", "chamada", "fonte", "numero", "rotulo")}
+    numero = f"{cena.get('numero', '')} {cena.get('rotulo', '')}".strip()
+    return [*textos(livres), *([numero] if numero else [])]
+
+
+# Nome próprio que a fala pode trazer sem estar na notícia: o lugar e o dia.
+NOME_LIVRE = {"mato", "grosso", "mt", "brasil", "estado", "estados", "país", "segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"}
+
+
+def conferir_giro(episodio, dossie, pasta):
+    """Cada notícia do giro contra o texto do portal: existe na coleta, é recente, o portal é dito, há trecho
+    literal no dossiê, e nenhum número ou nome próprio da fala e da tela está fora do título e do resumo."""
+    try:
+        itens = {i["url"]: i for i in json.loads((pasta / "fontes/portais-agro.json").read_text())["itens"]}
+    except (OSError, ValueError, KeyError, TypeError):
+        return ["giro: sem fontes/portais-agro.json para conferir as notícias"]
+    hoje, trechos = date.fromisoformat(episodio["data"]), falas_por_cena(episodio)
+    cenas = {c["id"]: c for c in episodio["cenas"]}
+    erros = []
+    for n in episodio["noticias"]:
+        item = itens.get(n["url"])
+        if not item or item["titulo"] != n["titulo"] or item["portal"] != n["portal"]:
+            erros.append(f"giro: {n['titulo']!r} não está em portais-agro.json com esse link, título e portal")
+            continue
+        publicado = date.fromisoformat(item["publicado_em"][:10])
+        if not 0 <= (hoje - publicado).days <= GIRO_IDADE:
+            erros.append(f"giro: {n['titulo']!r} é de {publicado}; só entra notícia de até {GIRO_IDADE} dias")
+        texto = f"{item['titulo']} {item.get('resumo', '')}"
+        if not any(len(_norm(a.get("trecho_literal", "")).split()) >= TRECHO_MIN_PALAVRAS
+                   and _norm(a["trecho_literal"]) in _norm(texto) for a in dossie.get("afirmacoes", [])):
+            erros.append(f"giro: {n['titulo']!r} sem afirmação com trecho literal de {TRECHO_MIN_PALAVRAS} palavras ou mais no dossiê")
+        dito = " ".join(trechos[c] for c in n["cenas"])
+        if not _portal_falado(n["portal"], _norm(fala(dito))):
+            erros.append(f"giro: a fala de {n['titulo']!r} não diz o portal {n['portal']}")
+        exibido = [" ".join(u["exibe"] for u in parse_validado(trechos[c])) for c in n["cenas"]]
+        tela = [t for c in n["cenas"] for t in frases_da_tela(cenas[c])]
+        da_fonte = {*valores_com_escala(texto), publicado.day, publicado.month, publicado.year}
+        # "Soma milhões de toneladas", sem dizer quantos, vale se o portal usa a mesma escala em algum número.
+        escalas_fonte = escalas_faladas(texto)
+        escalas_fonte |= {("", v) for _, v in escalas_fonte} | {("", ESCALAS[e.casefold()]) for _, e in NUMERO_ESCALADO.findall(texto) if e}
+        palavras_fonte = set(re.findall(r"\w+", texto.casefold()))
+        for frase in exibido + tela:
+            for valor, escrito in valores_com_escala(frase).items():
+                if valor not in da_fonte:
+                    erros.append(f"giro: número {escrito} não está na notícia {n['titulo']!r} (confira também a escala:"
+                                 f" mil, milhões, bilhões): {frase[:80]!r}")
+            for quantidade, escala in escalas_faladas(frase) - escalas_fonte:
+                nome = next(e for e, v in ESCALAS.items() if v == escala and len(e) > 2)
+                erros.append(f"giro: '{quantidade or '…'} {nome}' não está na notícia {n['titulo']!r}; copie o número"
+                             f" como o portal escreve: {frase[:80]!r}")
+            for palavra in re.findall(r"\w+", frase.casefold()):
+                if palavra in POR_EXTENSO and palavra not in palavras_fonte:
+                    erros.append(f"giro: {palavra!r} não está na notícia {n['titulo']!r}; copie o número como o portal escreve: {frase[:80]!r}")
+        portal = set(re.findall(r"\w+", n["portal"].casefold()))
+        for frase in exibido:  # nome próprio no meio da frase (a 1ª palavra tem maiúscula de qualquer jeito)
+            for nome in re.findall(r"(?<![.!?:]\s)(?<!^)\b([A-ZÀ-Ú][\w-]{2,})", frase):
+                if nome.casefold() not in palavras_fonte | portal | NOME_LIVRE:
+                    erros.append(f"giro: {nome!r} não está na notícia {n['titulo']!r}: {frase[:80]!r}")
+    return erros
+
+
 RITMO_DESDE = "2026-12-03"
 FALA_ABERTURA = 16  # palavras faladas na 1ª cena: ~5 s; em 02/12 eram ~25 e a capa ficou 9 s parada
 NUMEROS_POR_FALA = 2  # em 02/12 a cena do gráfico falou 4 cotações do dólar seguidas
@@ -211,9 +355,7 @@ def validar_ritmo(episodio):
     O 02/12/2026 refeito (dólar × soja) abriu com 9 s na mesma tela, falou 4 cotações na cena do gráfico
     e gastou a 2ª cena com "confira o câmbio do dia, a praça e o frete", que o produtor já sabe.
     """
-    trechos = {}
-    for cena, texto, _ in episodio["roteiro"]:  # uma cena pode ter mais de um trecho, em bloco
-        trechos[cena] = f"{trechos.get(cena, '')} {texto}"
+    trechos = falas_por_cena(episodio)
     cenas = episodio["cenas"]
     abertura = fala(trechos.get(cenas[0]["id"], "")).split()
     if len(abertura) > FALA_ABERTURA:
@@ -309,7 +451,8 @@ def _portal_falado(quem, falado):
     marca = _marca(quem)
     if marca is None:
         return True
-    marcas = {marca, _compacto(quem.partition("·")[0].replace("&", " e "))}
+    nome = quem.partition("·")[0].replace("&", " e ")
+    marcas = {marca, _compacto(nome), _compacto(re.sub(r"\bMT\b", "Mato Grosso", nome))}  # a voz lê MT por extenso
     palavras = [_compacto(p) for p in falado.split()]
     palavras = [p for p in palavras if p]
     # A marca vem logo depois de quem atribui ("segundo o Canal Rural", "no Notícias Agrícolas"): "plantar mais
@@ -572,6 +715,8 @@ if __name__ == "__main__":
             erros += conferir_travas(dados, caminho.parent)
             if faixa:  # mesma data de corte da faixa de 60–90 s
                 erros += conferir_quentinha(episodio, dados, caminho.parent)
+            if e_giro(episodio):
+                erros += conferir_giro(episodio, dados, caminho.parent)
             if erros:
                 raise ValueError("; ".join(erros))
     except (ValueError, OSError) as erro:
