@@ -32,7 +32,9 @@ do código.
 7. **Troca de cena sem mistura.** Corte seco, ou o texto da cena anterior sai antes do da próxima
    entrar: nunca dois conjuntos de números visíveis ao mesmo tempo.
 8. **Fonte e data numa linha**, no rodapé do card, em `C.muted`. Aviso legal só o necessário.
-9. **Fecho curto:** "Veja a sua cidade no Pulso" e a marca. Sem anúncio do Pro no meio do episódio.
+9. **Fecho curto, para quem já assina:** "A cotação da sua praça está na aba Cotações. Amanhã cedo tem mais." e a marca.
+   Sem anúncio do Pro em lugar nenhum do vídeo: a prévia grátis para em 20 s, então só assinante chega ao fim (dono,
+   15/12/2026). Os textos são as constantes `FECHO*` e `SELO` de `diario/escrever_episodio.py`.
 10. **Abre rápido, fala pouco número.** Em episódio de preço, a fala da 1ª cena tem até 16 palavras
     (~5 s; a capa não fica parada) e cada cena fala no máximo 2 números. Num gráfico, diga o começo e
     o fim; os pontos do meio ficam só na tela.
@@ -44,7 +46,12 @@ coisa todos os dias"). `formato: "giro"` no episódio; `validar_giro` e `conferi
 que já existem; as regras 2, 3 e 5 a 10 continuam valendo, e a 1 e a 4 dão lugar a estas:
 
 - **3 ou 4 notícias, uma por tema** (soja, milho, boi, algodão, insumo, frete, crédito, clima, câmbio, safra, mercado),
-  de até 2 dias, escolhidas pelo que mexe no bolso do produtor de MT. A mesma notícia não volta em 7 dias.
+  de até 2 dias, escolhidas pelo que mexe no bolso do produtor de MT. São 4 quando o dia tem 4 temas. A mesma notícia
+  não volta em 7 dias.
+- **Portais diferentes:** cada notícia de um portal, com no máximo um repetido quando o dia deixa (dono, 15/12/2026:
+  "mais informações com mais fontes"). A lista fixa de feeds é `FEEDS_PORTAIS`, em `diario/coletar_dados.py`.
+- **Takes do acervo por tema:** `CLIPES` em `diario/escrever_giro.py`; a cultura de cada take é a de
+  `config/clipes.json`. Boi e algodão não têm take próprio em 15/12/2026 e usam campo, céu e estrada.
 - **Abertura** (`gancho_numero`): o número da notícia mais forte, fala de até 16 palavras, chamada "GIRO DO DIA".
 - **Duas cenas por notícia:** o fato, com o portal dito na fala, e o detalhe. Chamada "TEMA · 1 DE 3". Número grande na
   tela quando a notícia tem um com até 9 caracteres; senão, um card.

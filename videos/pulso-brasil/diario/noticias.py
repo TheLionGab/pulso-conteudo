@@ -10,7 +10,8 @@ from pathlib import Path
 
 ARQUIVO = "fontes/portais-agro.json"
 IDADE_MAX = 2  # hoje, ontem e anteontem (segunda-feira alcança o sábado)
-CANDIDATAS = 14
+CANDIDATAS = 18
+POR_PORTAL = 4  # um portal só não enche a lista (em 15/12/2026 o giro saiu inteiro do Globo Rural)
 REPETE_DIAS = 7
 PARECIDO = 0.4  # fração de palavras em comum entre dois títulos da mesma notícia
 
@@ -43,6 +44,7 @@ OUTRO_LUGAR = re.compile(r"(?<!\w)(?:bahia|baian\w+|rond[oô]nia|rio grande do s
                          r"matopiba|nordeste|argentina|[ií]ndia|col[oô]mbia\w*|ucr[aâ]nia)(?!\w)", re.I)
 INSTITUCIONAL = re.compile(r"(?<!\w)(?:pr[eê]mios?|premia[cç][aã]o|posicionamento|CEO|presidente|lan[cç]a\w*|evento|feira|"
                            r"inscri[cç][oõ]es|curso|patroc\w+|parceria|campanha|novo produto|bioinsumo|encontro|"
+                           r"posse|prestigia\w*|diretoria|primeira-dama|homenag\w+|solenidade|cerim[oô]nia|"
                            r"patrim[oô]nio|aposta|l[ií]deres|lideran[cç]a|produ[cç][aã]o industrial|petrobras)(?!\w)", re.I)
 
 GENERICOS = ("safra", "mercado", "clima")  # só valem quando o título não cita produto, insumo, frete, crédito nem dólar
@@ -134,7 +136,8 @@ def candidatas(pasta, dia, historico):
             notas.append((-pontos, idade, len(notas), {**item, "tema": tema, "nota": pontos, "idade": idade}))
     escolhidas = []
     for *_, item in sorted(notas, key=lambda n: n[:3]):
-        if not any(parecidos(item["titulo"], e["titulo"]) for e in escolhidas):
+        do_portal = sum(e["portal"] == item["portal"] for e in escolhidas)
+        if do_portal < POR_PORTAL and not any(parecidos(item["titulo"], e["titulo"]) for e in escolhidas):
             escolhidas.append(item)
     for i, item in enumerate(escolhidas[:CANDIDATAS]):
         item["id"] = f"n{i + 1}"

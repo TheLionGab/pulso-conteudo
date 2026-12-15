@@ -30,6 +30,10 @@ comando imprime o MP4 em `$TMPDIR/pulso-brasil.*/out/`, junto com capa, manifest
   `python3 -I gates/g1_dossie.py <pasta> --travar`. O pipeline reprova
   cópia sem trava, e `numeros_chave` fora do dossiê provado.
 - `PULSO_ACERVO` altera a raiz do iCloud `Pulso-Videos-Arquivo`.
+- Take novo: copie para `fundos-omni/` do acervo do iCloud, envie o mesmo arquivo ao bucket privado `pulso-acervo` no
+  mesmo caminho (`supabase storage cp … ss:///pulso-acervo/fundos-omni/<nome>.mp4 --linked --experimental`) e só
+  então inclua em `assets/manifest.json`, `config/clipes.json` (se mostra cultura) e `CLIPES`. Sem o arquivo no
+  bucket, o workflow para no passo do acervo.
   `assets/obter.sh <public>` recupera a trilha e os clipes do manifesto.
   A síntese usa o cache em `PULSO_CACHE_VOZ` (padrão
   `~/Library/Caches/Pulso-Brasil/voz`). Voz oficial: ElevenLabs
@@ -45,8 +49,9 @@ Push no app: **06:00 Cuiabá** (`push-pulso-news-diario`, Pulso-Do-Campo). Reser
 `~/bin/lion-pulso-manha-diario` + `com.lion.pulso-manha-diario.plist` (05:10 e 05:40).
 
 Roteiro diário: `diario/escrever_giro.py <pasta> <AAAA-MM-DD> [historico.jsonl]`, o giro do dia (`DESIGN.md`, "Giro
-do dia"). `diario/noticias.py` escolhe as notícias de `fontes/portais-agro.json` por regra (relevância para MT, sem
-repetir em 7 dias); o Gemini redige (`GEMINI_API_KEY`) e os gates do render conferem, com até 6 tentativas; sem
+do dia"). `diario/coletar_dados.py` lê os feeds dos portais (`FEEDS_PORTAIS`) e, quando o resumo do feed é curto, o começo
+da própria matéria. `diario/noticias.py` escolhe as notícias de `fontes/portais-agro.json` por regra (relevância para MT,
+até 4 por portal, sem repetir em 7 dias); o Gemini redige (`GEMINI_API_KEY`) e os gates do render conferem, com até 9 tentativas; sem
 Gemini, a reserva monta com as frases dos portais, citados; sem 3 temas bons no dia sai 4 e o workflow usa
 `diario/escrever_episodio.py` (episódio de preço). `roteiro-origem.txt` diz quem escreveu, e o workflow abre issue
 quando não foi o Gemini. As instruções de redação são o `PROMPT` do script.

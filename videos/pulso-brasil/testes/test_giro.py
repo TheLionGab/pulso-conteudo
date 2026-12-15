@@ -127,7 +127,7 @@ class Escrever(unittest.TestCase):
         self.assertEqual(escrever(self.pasta, self.historico, api), "gemini")
         self.assertEqual(len(api.prompts), 2)
         self.assertIn("REPROVADA", api.prompts[1])
-        self.assertIn("99.9", api.prompts[1])
+        self.assertIn("número 99,9 não está", api.prompts[1])
 
     def test_sem_gemini_a_reserva_por_regra_assume(self):
         self.assertEqual(escrever(self.pasta, self.historico, Gemini()), "regra")

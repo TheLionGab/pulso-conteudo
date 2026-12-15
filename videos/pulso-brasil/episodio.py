@@ -251,7 +251,35 @@ def validar_giro(episodio):
 GIRO_NUMERO = 9
 POR_EXTENSO = set("""dois duas três quatro cinco seis sete oito nove dez onze doze treze quatorze catorze quinze dezesseis
 dezessete dezoito dezenove vinte trinta quarenta cinquenta sessenta setenta oitenta noventa cem cento duzentos duzentas
-trezentos trezentas quatrocentos quinhentos metade dobro triplo""".split())
+trezentos trezentas quatrocentos quinhentos metade dobro triplo terço terços""".split())
+ESCALAS = {"mil": 10**3, "mi": 10**6, "milhão": 10**6, "milhões": 10**6, "bi": 10**9, "bilhão": 10**9, "bilhões": 10**9,
+           "tri": 10**12, "trilhão": 10**12, "trilhões": 10**12}
+ESCALA = "|".join(sorted(ESCALAS, key=len, reverse=True))
+NUMERO_ESCALADO = re.compile(rf"(\d+(?:\.\d{{3}})*(?:,\d+)?)(?:\s+({ESCALA})\b)?", re.I)
+# "três milhões", "um bilhão", "cem mil": sem algarismo, a quantidade e a escala têm de vir juntas do portal.
+# "Um" e "uma" só contam aqui: sozinhos são artigo ("um volume menor") e reprovariam texto certo.
+ESCALA_FALADA = re.compile(rf"(?<!\d )\b(?:([^\W\d]+)\s+)?\b({ESCALA})\b", re.I)
+
+
+def valores_com_escala(texto):
+    """{valor: como está escrito}; "27,6 bilhões" e "27,6 milhões" são valores diferentes, "70 mil" e "70.000" o mesmo."""
+    return {round(float(n.replace(".", "").replace(",", ".")) * ESCALAS.get(e.casefold(), 1), 4): f"{n} {e}".strip()
+            for n, e in NUMERO_ESCALADO.findall(texto)}
+
+
+def escalas_faladas(texto):
+    """Pares (quantidade, escala) sem algarismo; em "cerca de mil" a palavra de antes não é quantidade e fica vazia."""
+    return {(q.casefold() if q.casefold() in POR_EXTENSO | {"um", "uma"} else "", ESCALAS[e.casefold()])
+            for q, e in ESCALA_FALADA.findall(texto)}
+
+
+def frases_da_tela(cena):
+    """Textos da cena como aparecem; o número grande vai junto do rótulo, que traz a escala ("R$ 27,6" + "BILHÕES")."""
+    livres = {k: v for k, v in cena.items() if k not in ("id", "tipo", "clipe", "chamada", "fonte", "numero", "rotulo")}
+    numero = f"{cena.get('numero', '')} {cena.get('rotulo', '')}".strip()
+    return [*textos(livres), *([numero] if numero else [])]
+
+
 # Nome próprio que a fala pode trazer sem estar na notícia: o lugar e o dia.
 NOME_LIVRE = {"mato", "grosso", "mt", "brasil", "estado", "estados", "país", "segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"}
 
@@ -282,14 +310,21 @@ def conferir_giro(episodio, dossie, pasta):
         if not _portal_falado(n["portal"], _norm(fala(dito))):
             erros.append(f"giro: a fala de {n['titulo']!r} não diz o portal {n['portal']}")
         exibido = [" ".join(u["exibe"] for u in parse_validado(trechos[c])) for c in n["cenas"]]
-        tela = [t for c in n["cenas"] for t in textos({k: v for k, v in cenas[c].items()
-                                                      if k not in ("id", "tipo", "clipe", "chamada", "fonte")})]
-        da_fonte = {v for v, _ in numeros_do_texto(texto)} | {publicado.day, publicado.month, publicado.year}
+        tela = [t for c in n["cenas"] for t in frases_da_tela(cenas[c])]
+        da_fonte = {*valores_com_escala(texto), publicado.day, publicado.month, publicado.year}
+        # "Soma milhões de toneladas", sem dizer quantos, vale se o portal usa a mesma escala em algum número.
+        escalas_fonte = escalas_faladas(texto)
+        escalas_fonte |= {("", v) for _, v in escalas_fonte} | {("", ESCALAS[e.casefold()]) for _, e in NUMERO_ESCALADO.findall(texto) if e}
         palavras_fonte = set(re.findall(r"\w+", texto.casefold()))
         for frase in exibido + tela:
-            for valor, casas in numeros_do_texto(frase):
+            for valor, escrito in valores_com_escala(frase).items():
                 if valor not in da_fonte:
-                    erros.append(f"giro: número {valor:.{casas}f} não está na notícia {n['titulo']!r}: {frase[:80]!r}")
+                    erros.append(f"giro: número {escrito} não está na notícia {n['titulo']!r} (confira também a escala:"
+                                 f" mil, milhões, bilhões): {frase[:80]!r}")
+            for quantidade, escala in escalas_faladas(frase) - escalas_fonte:
+                nome = next(e for e, v in ESCALAS.items() if v == escala and len(e) > 2)
+                erros.append(f"giro: '{quantidade or '…'} {nome}' não está na notícia {n['titulo']!r}; copie o número"
+                             f" como o portal escreve: {frase[:80]!r}")
             for palavra in re.findall(r"\w+", frase.casefold()):
                 if palavra in POR_EXTENSO and palavra not in palavras_fonte:
                     erros.append(f"giro: {palavra!r} não está na notícia {n['titulo']!r}; copie o número como o portal escreve: {frase[:80]!r}")
@@ -416,7 +451,8 @@ def _portal_falado(quem, falado):
     marca = _marca(quem)
     if marca is None:
         return True
-    marcas = {marca, _compacto(quem.partition("·")[0].replace("&", " e "))}
+    nome = quem.partition("·")[0].replace("&", " e ")
+    marcas = {marca, _compacto(nome), _compacto(re.sub(r"\bMT\b", "Mato Grosso", nome))}  # a voz lê MT por extenso
     palavras = [_compacto(p) for p in falado.split()]
     palavras = [p for p in palavras if p]
     # A marca vem logo depois de quem atribui ("segundo o Canal Rural", "no Notícias Agrícolas"): "plantar mais

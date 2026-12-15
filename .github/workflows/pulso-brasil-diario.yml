@@ -305,24 +305,33 @@ jobs:
           fi
 
       - name: Giro do dia (Gemini redige; reserva por regra)
-        id: roteiro
+        id: giro
         if: env.MODO == 'real' && env.SEM_EPISODIO != '1'
         timeout-minutes: 15
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           set -uo pipefail
-          # O log do passo é público: mostra só o fim, redigido. A chave só existe neste passo.
+          # O log do passo é público: mostra só o fim, redigido. A chave só existe neste passo, que só roda o giro.
           set +e
           timeout 720 python -I "$RAIZ/diario/escrever_giro.py" "$PASTA" "$DIA" "$PULSO_HISTORICO" > "$LOGS/roteiro.log" 2>&1
           codigo=$?
           set -e
           tail -n 20 "$LOGS/roteiro.log" | bash "$RAIZ/diario/redigir.sh"
-          if [ "$codigo" -eq 0 ]; then
+          echo "codigo=$codigo" >> "$GITHUB_OUTPUT"
+
+      - name: Roteiro do dia (giro pronto ou episódio de preço) e conferência das fontes
+        id: roteiro
+        if: env.MODO == 'real' && env.SEM_EPISODIO != '1'
+        env:
+          CODIGO_GIRO: ${{ steps.giro.outputs.codigo }}
+        run: |
+          set -euo pipefail
+          if [ "$CODIGO_GIRO" = 0 ]; then
             origem="$(grep -xE 'gemini|regra' "$PASTA/roteiro-origem.txt")"
           else
-            echo "Giro saiu $codigo; diario/escrever_episodio.py assume com o episódio de preço." | tee -a "$LOGS/roteiro.log"
-            env -u GEMINI_API_KEY python -I "$RAIZ/diario/escrever_episodio.py" "$PASTA" "$DIA" "$PULSO_HISTORICO" 2>&1 | tee -a "$LOGS/roteiro.log"
+            echo "Giro saiu ${CODIGO_GIRO:-sem código}; diario/escrever_episodio.py assume com o episódio de preço." | tee -a "$LOGS/roteiro.log"
+            python -I "$RAIZ/diario/escrever_episodio.py" "$PASTA" "$DIA" "$PULSO_HISTORICO" 2>&1 | tee -a "$LOGS/roteiro.log"
             origem=preco
           fi
           echo "origem=$origem" >> "$GITHUB_OUTPUT"
