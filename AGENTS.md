@@ -26,6 +26,8 @@ ressuscitar, copiar nem usar de referência. O gerador antigo `scripts/pulso-new
 
 - O visual do vídeo é o de `videos/pulso-brasil/DESIGN.md`. Implemente o que está lá; não invente
   estilo, paleta, fonte ou layout.
+- **Sempre, antes de mexer no visual** (dono, 16/12/2026): abra `videos/pulso-brasil/referencia/aprovados.jpg` e leia
+  "Referência visual obrigatória" no `DESIGN.md`. São os vídeos aprovados pelo dono; todo vídeo novo segue esse estilo.
 - Codex e Cursor implementam mudança já especificada em `DESIGN.md`; decisão de design nova é do
   dono e entra no `DESIGN.md` antes do código.
 - Mudança visual só mescla com a folha de quadros conferida contra o `DESIGN.md` (seção "Como
