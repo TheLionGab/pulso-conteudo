@@ -103,7 +103,7 @@ que já existem; as regras 2, 3 e 5 a 10 continuam valendo, e a 1 e a 4 dão lug
 ## Como provar uma mudança visual
 
 - Render do exemplo (`exemplos/2026-11-24-dolar-soja`) ou do dia, gates G1–G4 verdes.
-- Folha de quadros, 1 a cada 3 s (`ffmpeg -i out.mp4 -vf "fps=1/3,scale=-1:480,tile=6x3"
-  -frames:v 1 folha.png`), conferida contra as 10 regras acima e lado a lado com
+- Folha de quadros do vídeo inteiro, 1 a cada 3 s (`ffmpeg -i out.mp4 -vf "fps=1/3,scale=-1:480,tile=6x5"
+  -frames:v 1 folha.png`; 30 quadros cobrem os 90 s do teto), conferida contra as 10 regras acima e lado a lado com
   `referencia/aprovados.jpg`, anexada na PR.
 - Sem folha conferida, a mudança visual não é mesclada.
