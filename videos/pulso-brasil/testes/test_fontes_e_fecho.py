@@ -287,14 +287,16 @@ class Takes(unittest.TestCase):
         for titulo, tema in (("Estiagem em Mato Grosso atrasa 12% do plantio", "seca"),
                              ("Estiagem em Mato Grosso atinge 12% da área sem previsão de chuva", "seca"),
                              ("Chuva demora e 12% da área de Mato Grosso fica sem plantio", "tempo"),
-                             ("Chuva em Mato Grosso passa de 100 mm na semana", "clima")):
+                             ("Chuva de 100 mm em 90 dias preocupa Mato Grosso", "tempo"),
+                             ("Chuva forte em Mato Grosso passa de 100 mm na semana", "clima")):
             noticia = ("Canal Rural", titulo, f"{titulo}. O boletim do tempo saiu nesta segunda-feira para todo o Estado.")
             _, por_tema = self.clipes([*NOTICIAS[:2], noticia])
             self.assertLessEqual(por_tema["clima"], set(giro.CLIPES[tema]), titulo)
 
     def test_so_chuva_afirmada_mostra_chuva(self):
-        for titulo in ("Chuva em Mato Grosso passa de 100 mm na semana", "Chuva volta a Mato Grosso", "CHUVAS FORTES ATINGEM SORRISO",
-                       "Temporal alaga lavouras em MT", "Chuva forte prejudica colheita da soja"):
+        for titulo in ("Chuva forte passa de 100 mm em Mato Grosso", "Chuva volta a Mato Grosso", "CHUVAS FORTES ATINGEM SORRISO",
+                       "Temporal alaga lavouras em MT", "Chuva forte prejudica colheita da soja", "Chuvas chegam a Sorriso",
+                       "Chuva de 120 mm alaga lavouras"):
             self.assertTrue(giro.de_chuva(titulo), titulo)
         for titulo in ("Chuva põe fim à seca em Mato Grosso", "Chuva volta após estiagem", "Frente fria chega ao Estado",
                        "Estiagem segue em MT e não há previsão de retorno da chuva", "Sem previsão de chuva, produtor de MT adia plantio",
@@ -304,8 +306,32 @@ class Takes(unittest.TestCase):
                        "Chuvas irregulares atrasam plantio", "Chuvas abaixo da média preocupam produtores",
                        "Chuva deve passar de 100 mm em MT", "Quando a chuva volta a Mato Grosso?", "Produtor à espera de chuva forte",
                        "Mato Grosso registra 0 mm de chuva em outubro", "Mato Grosso tem 5 mm de chuva em 30 dias",
+                       "Chuva de 100 mm em 90 dias, pior da série", "Chuva de 150 mm em 6 meses preocupa",
+                       "Mato Grosso acumula 80 mm; média é 300 mm", "Chuva cai 40% em Mato Grosso", "Chuva cai pela metade em outubro",
+                       "Chuvas atingem 60% da média em MT", "Chuvas voltam a cair de volume", "Chuva volta a falhar em MT","Chuva chega a 10 mm no mês", "Chuva chega ao fim em Mato Grosso",
                        "Alagoas registra calor de 38 graus"):
             self.assertFalse(giro.de_chuva(titulo), titulo)
+
+    def test_nenhum_dia_do_ano_fica_sem_take_nem_mostra_chuva_na_seca(self):
+        itens = [(portal, titulo, f"{titulo}. O levantamento saiu nesta segunda-feira para todo o Estado.") for portal, titulo in (
+            ("Canal Rural", "Estiagem reduz 12% da safra de soja em Mato Grosso"),
+            ("Globo Rural", "Déficit hídrico reduz 12% da produtividade do milho em Mato Grosso"),
+            ("Compre Rural", "Tempo seco derruba 12% do preço da arroba do boi em Mato Grosso"),
+            ("Notícias Agrícolas", "Estiagem em Mato Grosso continua sem previsão de chuva"))]
+        for noticias_do_dia in (itens, itens[:3], itens[1:]):
+            pasta, historico = pasta_do_dia(noticias_do_dia)
+            historico = giro.ler_historico(historico)
+            lista = noticias.candidatas(pasta, DIA, historico)
+            texto = giro.giro_por_regra(lista, [], 4)
+            self.assertEqual(len(texto["noticias"]), len(noticias_do_dia))
+            pares = giro.pares_do_dia(pasta, historico, DIA, "soja")
+            self.assertTrue(pares)
+            for k in range(366):
+                dia = (giro.dt.date(2026, 12, 16) + giro.dt.timedelta(k)).isoformat()
+                episodio, _ = giro.montar(pasta, dia, historico, texto, lista, pares)
+                todos = [t for c in episodio["cenas"] for t in self.takes(c)]
+                self.assertEqual(len(todos), len(set(todos)), dia)
+                self.assertFalse(giro.DE_CHUVA & set(todos), dia)
 
     def test_solo_rachado_so_com_seca_e_mais_nada_de_chuva(self):
         for titulo, seca in (("Tempo seco segue em Mato Grosso", True), ("Falta de chuva atrasa o plantio", True),

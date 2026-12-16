@@ -68,13 +68,15 @@ SECA = re.compile(r"\b(?:sec[ao]s?|estiagem|estiagens|veranicos?|(?:falta|escass
 TEMPO = re.compile(r"\bchuv|\bchove|\btempora(?:l|is)\b|\btempestade", re.I)
 # Take de chuva só entra quando o título afirma chuva caindo e nada nele nega, adia ou duvida. Fora disso, céu neutro:
 # errar para o neutro ninguém nota; chuva em notícia de estiagem o produtor vê na hora.
-CHOVEU = re.compile(r"(?<![\d,.])[1-9]\d{2}\s*(?:mm|milímetros)\b|\b(?:tempora(?:l|is)|tempestades?|granizo|enchentes?|excesso de chuvas?)\b|"
+# Milímetro e "chuva cai" não afirmam nada: "100 mm em 90 dias" é pouca chuva e "chuva cai 40%" é queda.
+CHOVEU = re.compile(r"\b(?:tempora(?:l|is)|tempestades?|granizo|enchentes?|excesso de chuvas?)\b|"
                     r"\balag(?:a|am|ou|aram|ad[oa]s?|amentos?)\b|"
-                    r"\bchuvas? (?:fortes?|intensas?|volumosas?|acima da média|ca(?:i|em|iu|íram)|ating\w+|volt(?:a|am|ou|aram)|"
-                    r"retorn(?:a|am|ou|aram)|cheg(?:a|am|ou|aram)|favorece\w*|benefici\w+|prejudic\w+|atrapalh\w+|alivi\w+)\b", re.I)
+                    r"\bchuvas? (?:fortes?|intensas?|volumosas?|acima da média|ating\w+(?! \d)|"
+                    r"(?:volt|retorn|cheg)(?:a|am|ou|aram)(?! a (?:\d|\w+[aei]r\b))|"
+                    r"favorece\w*|benefici\w+|prejudic\w+|atrapalh\w+|alivi\w+)\b", re.I)
 DUVIDA = re.compile(r"\?|\b(?:não|sem|nem|nenhum\w*|nunca|nada|falta\w*|ausência|escass\w*|atraso|demor\w*|tard\w*|irregular\w*|abaixo|"
                     r"pouc[ao]s?|menos|menor|fracas?|insuficiente\w*|aguard\w*|esper\w*|quando|só|apenas|até|se|deve\w*|pode\w*|prev\w+|"
-                    r"cess\w*|diminu\w*|trégua|depend\w*|precis\w*|ped\w+|risco|alerta)\b", re.I)
+                    r"fim|metade|pior|falh\w*|longe|parou|pararam|cess\w*|diminu\w*|trégua|depend\w*|precis\w*|ped\w+|risco|alerta)\b", re.I)
 
 
 def de_chuva(titulo):
