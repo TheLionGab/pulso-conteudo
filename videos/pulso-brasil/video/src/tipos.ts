@@ -1,5 +1,5 @@
-export type Tom = 'verde' | 'azul' | 'ouro' | 'cinza';
-type Base = { id: string; clipe?: string; fonte?: string };
+export type Tom = 'verde' | 'azul' | 'ouro' | 'cinza' | 'vermelho';
+type Base = { id: string; clipe?: string; clipes_extra?: string[]; fonte?: string };
 type Abertura = Base & { chamada: string; titulo: string };
 type Item = { rotulo: string; numero: string; percentual: number; cor?: Tom };
 type Card = { titulo: string; rotulo?: string; texto?: string; cor?: Tom; numero?: string; percentual?: number };

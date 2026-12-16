@@ -62,21 +62,21 @@ def resposta(lista):
     textos = [
         dict(id=ident["soja"], titulo1="Quase toda a soja já tem dono", titulo2="Vendas passam do ciclo anterior",
              numero="99,5%", rotulo="DA SAFRA 2025/26 VENDIDA", apoio1="Produtores de MT venderam 99,54% da safra",
-             apoio2="Ritmo passa do ciclo anterior em quase todo o Estado",
+             apoio2="Ritmo passa do ciclo anterior",
              fala1="Os produtores de Mato Grosso já venderam 99,5% da colheita de soja do ciclo 2025/26, segundo o Globo Rural.",
-             fala2="O ritmo de vendas passa do registrado no mesmo período do ciclo anterior em quase todo o Estado.",
+             fala2="Segundo o Globo Rural, o ritmo de vendas passa do registrado no mesmo período do ciclo anterior em quase todo o Estado, de acordo com o Imea.",
              trecho="Produtores de MT vendem 99,5% da colheita de soja"),
         dict(id=ident["credito"], titulo1="Crédito a juros livres cai", titulo2="Juro alto segura a contratação",
              numero="R$ 27,6", rotulo="BILHÕES CONTRATADOS NA SAFRA", apoio1="Queda passa de 50% para médios e grandes",
              apoio2="Dívidas em renegociação também pesam",
              fala1="O crédito rural com juros livres para médios e grandes produtores caiu mais de 50%, conforme o Canal Rural.",
-             fala2="Foram contratados R$ 27,6 bilhões de julho a novembro, com juros elevados e renegociação de dívidas.",
+             fala2="Foram contratados R$ 27,6 bilhões de julho a novembro, com juros elevados e renegociação de dívidas dos médios e grandes produtores.",
              trecho="Crédito rural a juros livres cai mais de 50%"),
         dict(id=ident["boi"], titulo1="Carne de MT segue para fora", titulo2="China leva mais de metade", numero="",
              rotulo="", apoio1="Frigoríficos embarcaram 70 mil toneladas em novembro",
-             apoio2="O país comprou mais de metade do volume no mês",
+             apoio2="China comprou mais de metade",
              fala1="Os frigoríficos de Mato Grosso embarcaram 70 mil toneladas de carne bovina em novembro, informa o Compre Rural.",
-             fala2="A China comprou mais de metade desse volume no mês.",
+             fala2="A China comprou mais de metade desse volume de carne bovina embarcado pelos frigoríficos do Estado no mês de novembro.",
              trecho="embarcaram 70 mil toneladas de carne bovina em novembro"),
     ]
     return {"gancho_titulo": "MT já vendeu 99,5% da soja", "gancho_fala": "99,5% da soja de Mato Grosso já foi vendida.",
@@ -120,9 +120,28 @@ class Escrever(unittest.TestCase):
         self.assertIn("preco1", [c["id"] for c in e["cenas"]])
         self.assertEqual((self.pasta / "roteiro-origem.txt").read_text().strip(), "gemini")
 
+    def test_abertura_e_o_fato_da_primeira_noticia(self):
+        escrever(self.pasta, self.historico, Gemini(resposta(self.lista)))
+        e = self.episodio()
+        self.assertEqual([c["id"] for c in e["cenas"]][:3], ["intro", "n1_detalhe", "n2_fato"])
+        self.assertEqual(e["noticias"][0]["cenas"], ["n1_detalhe", "intro"])
+        cores = [i["cor"] for c in e["cenas"] if c["id"] == "preco1" for i in c["itens"]]
+        self.assertEqual(cores, ["vermelho", "vermelho"])
+
+    def test_numero_do_gancho_nao_volta_e_milhao_tem_unidade(self):
+        ruim = resposta(self.lista)
+        ruim["noticias"][0]["titulo2"] = "99,5% já vendidos"
+        ruim["noticias"][1]["apoio2"] = "Contratação chega a 27,6 bilhões"
+        api = Gemini(ruim, resposta(self.lista))
+        self.assertEqual(escrever(self.pasta, self.historico, api), "gemini")
+        self.assertIn("repete o número do gancho", api.prompts[1])
+        self.assertIn("sem unidade", api.prompts[1])
+        self.assertIsNone(giro.SEM_UNIDADE.search("R$ 27,6 bilhões e 85,3 milhões de hectares"))
+
     def test_numero_inventado_volta_para_o_gemini_com_o_motivo(self):
         ruim = resposta(self.lista)
-        ruim["noticias"][0]["fala2"] = "O ritmo de vendas deve chegar a 99,9% até o fim deste mês em quase todo o Estado."
+        ruim["noticias"][0]["fala2"] = ("Segundo o Globo Rural, o ritmo de vendas deve chegar a 99,9% até o fim deste mês"
+                                        " em quase todo o Estado.")
         api = Gemini(ruim, resposta(self.lista))
         self.assertEqual(escrever(self.pasta, self.historico, api), "gemini")
         self.assertEqual(len(api.prompts), 2)
@@ -212,6 +231,8 @@ class Conferir(unittest.TestCase):
     def test_episodio_comum_continua_nas_regras_antigas(self):
         e = copy.deepcopy(self.e)
         del e["formato"]
+        # sem a notícia do crédito, nenhuma das 3 primeiras cenas tem R$: a regra 4 antiga reprova
+        e["cenas"] = [c for c in e["cenas"] if not c["id"].startswith("n2_")]
         with self.assertRaises(ValueError):
             ep.validar_forma(e)
 

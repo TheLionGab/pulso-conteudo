@@ -12,7 +12,13 @@ do código.
   texto branco, âmbar `#F59E0B` para destaque, verde `#10B981`/`#34D399` para alta, vermelho
   `#EF4444` para queda. Nenhuma cor fora de `C`.
 - Cabeçalho "PULSO NEWS" com data e tema (`chrome.tsx`), barra de progresso, fecho `fecho_app`.
-- Filmagem real de MT ao fundo, escurecida; nunca ilustração genérica nem banco de imagem óbvio.
+- Filmagem real de MT ao fundo, escurecida só onde há texto (topo e legenda); o meio deixa a imagem aparecer
+  (dono, 16/12/2026). Nunca ilustração genérica nem banco de imagem óbvio.
+- **Fundo dinâmico** (dono, 16/12/2026): cena longa troca de take no meio, com fusão de 0,5 s, e cada take fica ao menos
+  3,5 s (`clipes_extra`, até 2). Os takes são do tema da notícia e nenhum se repete no episódio. O texto não se move na troca.
+- Conteúdo da cena centrado na altura útil, número grande de até 240 px conforme o tamanho (dono, 16/12/2026).
+- Cena com 2 preços: cada um entra quando a voz diz o valor (dono, 16/12/2026). Queda em vermelho, alta em verde,
+  sem mudança em cinza.
 
 ## Regras de cada episódio
 
@@ -54,8 +60,12 @@ que já existem; as regras 2, 3 e 5 a 10 continuam valendo, e a 1 e a 4 dão lug
   `config/clipes.json`. Boi tem 3 takes próprios desde 15/12/2026; algodão não tem e usa campo, céu e estrada. Notícia de
   clima que fala de seca no título usa os takes de seca, não os de chuva.
 - **Abertura** (`gancho_numero`): o número da notícia mais forte, fala de até 16 palavras, chamada "GIRO DO DIA".
-- **Duas cenas por notícia:** o fato, com o portal dito na fala, e o detalhe. Chamada "TEMA · 1 DE 3". Número grande na
-  tela quando a notícia tem um com até 9 caracteres; senão, um card.
+  **A abertura é o fato da 1ª notícia** (dono, 16/12/2026, "evitar repetição"): depois dela vem direto o detalhe, que diz
+  o portal e não repete o número nem o fato. Só a reserva por regra, cuja abertura não conta o fato, mantém as duas cenas.
+- **Duas cenas por notícia** (2ª em diante): o fato, com o portal dito na fala, e o detalhe. Chamada "TEMA · 1 DE 3".
+  Número grande na tela quando a notícia tem um com até 9 caracteres; senão, um card.
+- **Tela e fala juntas** (dono, 16/12/2026): título e card resumem o que a fala daquela cena diz. Card com alvo de
+  6 palavras e teto de 8. Milhão e bilhão sempre com a unidade ("de toneladas", "de hectares") ou em R$/US$.
 - **Preço em MT** (`cards`): dois preços do IMEA com a variação do dia, só de pregão que ainda não foi ao ar.
 - **Nada além da notícia:** número, nome e portal da fala e da tela têm de estar no texto do portal. Sem checklist,
   previsão própria ou conselho de venda. Fonte e dia da notícia no rodapé.

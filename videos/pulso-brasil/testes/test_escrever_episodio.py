@@ -16,7 +16,7 @@ SEM_ACENTO = (r"(?i)\b(nao|preco|balcao|media|pregao|proximos|espaco|caminhao|re
 def valores(item):
     if isinstance(item, dict):
         # id, tipo, clipe e cor são identificadores, não texto exibido
-        item = [v for k, v in item.items() if k not in ("id", "tipo", "clipe", "cor")]
+        item = [v for k, v in item.items() if k not in ("id", "tipo", "clipe", "clipes_extra", "cor")]
     if isinstance(item, list):
         return [texto for v in item for texto in valores(v)]
     return [item] if isinstance(item, str) else []

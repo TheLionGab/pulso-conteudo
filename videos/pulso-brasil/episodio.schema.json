@@ -194,6 +194,15 @@
                 "type": "string",
                 "pattern": "\\S"
               },
+              "clipes_extra": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "minItems": 1,
+                "maxItems": 2
+              },
               "fonte": {
                 "type": "string",
                 "pattern": "\\S"
@@ -262,6 +271,15 @@
                 "type": "string",
                 "pattern": "\\S"
               },
+              "clipes_extra": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "minItems": 1,
+                "maxItems": 2
+              },
               "fonte": {
                 "type": "string",
                 "pattern": "\\S"
@@ -322,7 +340,8 @@
                         "verde",
                         "azul",
                         "ouro",
-                        "cinza"
+                        "cinza",
+                        "vermelho"
                       ]
                     }
                   }
@@ -336,6 +355,15 @@
               "clipe": {
                 "type": "string",
                 "pattern": "\\S"
+              },
+              "clipes_extra": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "minItems": 1,
+                "maxItems": 2
               },
               "fonte": {
                 "type": "string",
@@ -403,6 +431,15 @@
                 "type": "string",
                 "pattern": "\\S"
               },
+              "clipes_extra": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "minItems": 1,
+                "maxItems": 2
+              },
               "fonte": {
                 "type": "string",
                 "pattern": "\\S"
@@ -463,7 +500,8 @@
                         "verde",
                         "azul",
                         "ouro",
-                        "cinza"
+                        "cinza",
+                        "vermelho"
                       ]
                     },
                     "numero": {
@@ -482,6 +520,15 @@
               "clipe": {
                 "type": "string",
                 "pattern": "\\S"
+              },
+              "clipes_extra": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "minItems": 1,
+                "maxItems": 2
               },
               "fonte": {
                 "type": "string",
@@ -532,6 +579,15 @@
                 "type": "string",
                 "pattern": "\\S"
               },
+              "clipes_extra": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "minItems": 1,
+                "maxItems": 2
+              },
               "fonte": {
                 "type": "string",
                 "pattern": "\\S"
@@ -560,6 +616,15 @@
               "clipe": {
                 "type": "string",
                 "pattern": "\\S"
+              },
+              "clipes_extra": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "minItems": 1,
+                "maxItems": 2
               },
               "fonte": {
                 "type": "string",

@@ -2,17 +2,19 @@ import React from 'react';
 import { C, Camada, FONT, ate, clamp01, pathDe, pop, prog } from './lib';
 import { MapaBR } from './MapaBR';
 import { ALTURA_CENA, BEAT, LogoMarca, TOPO_CENA } from './chrome';
-import type { Cena, Janela, Tom } from './tipos';
+import type { Cena, Janela, Palavra, Tom } from './tipos';
 
 const GREEN = '#34D399';
 const GOLD = '#FBBF24';
 const BLUE = '#60A5FA';
-const cores: Record<Tom, string> = { verde: GREEN, ouro: GOLD, azul: BLUE, cinza: '#94A3B8' };
+const cores: Record<Tom, string> = { verde: GREEN, ouro: GOLD, azul: BLUE, cinza: '#94A3B8', vermelho: C.red };
+/** Texto solto sobre a filmagem (sem card) precisa de sombra: o meio do quadro é claro. */
+const SOMBRA = '0 3px 18px rgba(0,0,0,.85)';
 const box: React.CSSProperties = { background: 'linear-gradient(150deg,rgba(15,27,25,.96),rgba(7,14,18,.95))', border: '2px solid rgba(148,163,184,.35)', borderRadius: 32, padding: '26px 32px', boxShadow: '0 22px 70px rgba(0,0,0,.4)' };
-const label: React.CSSProperties = { fontFamily: FONT, fontWeight: 800, fontSize: 28, letterSpacing: 2, color: C.muted, textTransform: 'uppercase' };
-const headline: React.CSSProperties = { fontFamily: FONT, fontWeight: 900, fontSize: 72, lineHeight: 1.07, letterSpacing: -1.5, color: C.text };
+const label: React.CSSProperties = { textShadow: SOMBRA, fontFamily: FONT, fontWeight: 800, fontSize: 28, letterSpacing: 2, color: C.muted, textTransform: 'uppercase' };
+const headline: React.CSSProperties = { textShadow: SOMBRA, fontFamily: FONT, fontWeight: 900, fontSize: 72, lineHeight: 1.07, letterSpacing: -1.5, color: C.text };
 /** DESIGN.md regra 8: fonte e data numa linha só, em C.muted. */
-const fonteLinha: React.CSSProperties = { fontFamily: FONT, fontWeight: 600, fontSize: 24, lineHeight: 1.3, color: C.muted, textAlign: 'center', whiteSpace: 'pre-line' /* episódio antigo com 2 linhas não perde a ressalva */ };
+const fonteLinha: React.CSSProperties = { textShadow: '0 0 6px #000, 0 0 12px #000, 0 2px 4px #000' /* 24 px em C.muted some na filmagem clara */, fontFamily: FONT, fontWeight: 600, fontSize: 24, lineHeight: 1.3, color: C.muted, textAlign: 'center', whiteSpace: 'pre-line' /* episódio antigo com 2 linhas não perde a ressalva */ };
 const linhas: React.CSSProperties = { whiteSpace: 'pre-line' };
 const texto: React.CSSProperties = { fontFamily: FONT, lineHeight: 1.3, ...linhas };
 
@@ -52,7 +54,7 @@ const Bar: React.FC<{ value: number; color: string; zero?: number; k?: number }>
 };
 
 const Numero: React.FC<{ valor: string; tamanho: number; cor: string; margem?: string }> = ({ valor, tamanho, cor, margem }) => (
-  <div style={{ fontFamily: FONT, fontSize: tamanho, fontWeight: 900, color: cor, letterSpacing: tamanho >= 180 ? -8 : 0, lineHeight: 1.1, margin: margem }}>{valor}</div>
+  <div style={{ fontFamily: FONT, fontSize: tamanho, fontWeight: 900, color: cor, textShadow: SOMBRA, letterSpacing: tamanho >= 180 ? -8 : 0, lineHeight: 1.1, margin: margem }}>{valor}</div>
 );
 
 const Titulo: React.FC<{ chamada: string; titulo: string; cor: string; primeira?: boolean }> = ({ chamada, titulo, cor, primeira }) => (
@@ -62,21 +64,26 @@ const Titulo: React.FC<{ chamada: string; titulo: string; cor: string; primeira?
   </>
 );
 
-type ConteudoProps = { dados: Cena; t: number; inicio: number; cta: string };
+type ConteudoProps = { dados: Cena; t: number; inicio: number; cta: string; palavras: Palavra[] };
 
-const Conteudo: React.FC<ConteudoProps> = ({ dados, t, inicio, cta }) => {
+/** Quando a voz diz o valor do card; sem achar, o card entra com a cena. */
+const ditoEm = (numero: string, palavras: Palavra[], inicio: number) =>
+  palavras.find((w) => w.s >= inicio - 0.1 && String(w.d).includes(numero))?.s ?? inicio;
+
+const Conteudo: React.FC<ConteudoProps> = ({ dados, t, inicio, cta, palavras }) => {
   switch (dados.tipo) {
     case 'gancho_numero':
       return <>
         <Titulo {...dados} cor={GREEN} primeira />
         {/* quadro 0 já mostra o número inteiro (é a capa no feed); o soco de escala só reforça */}
         <div style={{ transform: `scale(${1 + 0.06 * Math.exp(-4 * Math.max(0, t - inicio)) * Math.cos(9 * Math.max(0, t - inicio))})`, transformOrigin: '0% 50%' }}>
-          <Numero valor={dados.numero} tamanho={182} cor={GREEN} margem="12px 0 0" />
+          <Numero valor={dados.numero} tamanho={Math.min(240, Math.floor(1550 / dados.numero.length))} cor={GREEN} margem="12px 0 0" />
         </div>
-        <div style={{ ...label, fontSize: 32, color: C.text, letterSpacing: 1 }}>{dados.rotulo}</div>
+        {/* a vírgula do número desce além da linha: o rótulo fica abaixo dela */}
+        <div style={{ ...label, fontSize: 32, color: C.text, letterSpacing: 1, marginTop: 22 }}>{dados.rotulo}</div>
         {dados.percentual !== undefined && <div style={{ marginTop: 12 }}><Bar value={dados.percentual} color={GREEN} k={prog(t, inicio + 0.2, 0.8)} /></div>}
         {dados.mapa_mt && <div style={{ marginTop: 22 }}><MapaBR altura={440} fracao={{}} rotuloMT={dados.mapa_mt} /></div>}
-        {dados.pergunta && <div style={{ ...box, ...texto, marginTop: 8, borderColor: GREEN, fontWeight: 800, fontSize: 42 }}>{dados.pergunta}</div>}
+        {dados.pergunta && <div style={{ ...box, ...texto, marginTop: 16, borderColor: GREEN, fontWeight: 800, fontSize: 42 }}>{dados.pergunta}</div>}
       </>;
     case 'serie_linha': {
       const valores = dados.pontos.map((p) => p.valor);
@@ -147,9 +154,11 @@ const Conteudo: React.FC<ConteudoProps> = ({ dados, t, inicio, cta }) => {
         <Titulo {...dados} cor={cores[dados.itens[0].cor ?? 'verde']} />
         {dados.itens.map((item, i) => {
           const cor = cores[item.cor ?? 'verde'];
-          return <div key={i} style={{ ...box, borderColor: cor, marginTop: i === 0 ? 34 : 28 }}>
+          // 2 preços na tela: o 1º abre a cena, o 2º entra quando é dito.
+          const entra = i > 0 && item.numero ? prog(t, ditoEm(item.numero, palavras, inicio) - 0.25, 0.3) : 1;
+          return <div key={i} style={{ ...box, borderColor: cor, marginTop: i === 0 ? 22 : 20, opacity: entra, transform: `translateY(${(1 - entra) * 30}px)` }}>
             {item.numero && <Numero valor={item.numero} tamanho={180} cor={cor} />}
-            {item.rotulo && <div style={{ ...label, color: cor, marginBottom: 18 }}>{item.rotulo}</div>}
+            {item.rotulo && <div style={{ ...label, color: cor, marginBottom: 8 }}>{item.rotulo}</div>}
             {item.percentual !== undefined && <Bar value={item.percentual} color={cor} />}
             <div style={{ ...texto, marginTop: item.percentual !== undefined ? 26 : 0, fontSize: item.numero ? 34 : 48, fontWeight: 800, color: item.rotulo ? C.text : cor }}>{item.titulo}</div>
             {item.texto && <div style={{ ...texto, fontSize: 35, fontWeight: 600, marginTop: 22 }}>{item.texto}</div>}
@@ -196,18 +205,23 @@ const Encaixe: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const k = Math.min(1, ALTURA_CENA / Math.max(1, el.scrollHeight));
     el.style.transform = `scale(${k})`;
   });
-  return <div ref={ref} style={{ transformOrigin: '50% 0%' }}>{children}</div>;
+  // centrado na altura útil; 'safe' não deixa a cena que encolhe subir por cima do cabeçalho
+  return (
+    <div style={{ height: ALTURA_CENA, display: 'flex', flexDirection: 'column', justifyContent: 'safe center' }}>
+      <div ref={ref} style={{ transformOrigin: '50% 0%' }}>{children}</div>
+    </div>
+  );
 };
 
-export const CenaBR: React.FC<{ dados: Cena; t: number; janela: Janela; primeira: boolean; cta: string }> =
-  ({ dados, t, janela, primeira, cta }) => (
+export const CenaBR: React.FC<{ dados: Cena; t: number; janela: Janela; primeira: boolean; cta: string; palavras: Palavra[] }> =
+  ({ dados, t, janela, primeira, cta, palavras }) => (
     // DESIGN.md regra 7: a cena só entra quando a anterior já saiu (sai em [e-0,2; e], entra em [s; s+0,2]):
     // nunca dois conjuntos de números visíveis juntos.
     <Camada t={t} de={primeira ? -0.5 : janela.s} ate={janela.e + (dados.tipo === 'fecho_app' ? 0.2 : 0)}
       fin={0.2} fout={0.2} dy={primeira ? 0 : 24}>
       <div style={{ position: 'absolute', left: 58, right: 58, top: TOPO_CENA, color: C.text }}>
         <Encaixe>
-          <Conteudo dados={dados} t={t} inicio={janela.s} cta={cta} />
+          <Conteudo dados={dados} t={t} inicio={janela.s} cta={cta} palavras={palavras} />
           {dados.fonte && <div style={{ ...fonteLinha, marginTop: 16 }}>{dados.fonte}</div>}
         </Encaixe>
       </div>

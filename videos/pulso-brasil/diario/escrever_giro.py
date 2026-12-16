@@ -43,17 +43,21 @@ DIAS = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")
 # Takes do acervo por tema; o config/clipes.json diz a cultura de cada um.
 CLIPES = {
     "soja": ["soja03_vagens", "soja01_fileiras", "colheita02_graneleiro", "soja02_amanhecer", "graos02_moega", "colheita03_frota",
-             "silos03_interior", "cena09_plantio_soja", "chuva01_lavoura"],
-    "milho": ["milho02_lavoura", "cena07_espigas", "milho03_colheita", "cena01_amanhecer", "graos03_mao", "cena02_colheitadeira", "cena06_graos"],
+             "silos03_interior", "cena09_plantio_soja", "chuva01_lavoura", "take_soja_colheita_sol", "take_soja_chuva_folhas",
+             "take_soja_vagens_contraluz", "take_lavoura_por_do_sol"],
+    "milho": ["take_milho_barba", "milho02_lavoura", "cena07_espigas", "milho03_colheita", "cena01_amanhecer", "graos03_mao", "cena02_colheitadeira", "cena06_graos"],
     "boi": ["cena_gado_nelore_pasto", "cena11_boi", "cena_gado_curral"],
     "algodao": ["campo03_horizonte", "cena_rodovia_caminhoes", "cena_ceu_nuvens_cerrado", "cena_ceu_por_do_sol"],
-    "insumo": ["campo02_trator", "cena_trator_preparo", "estrada03_posto", "cena_solo_vermelho_preparado"],
+    "insumo": ["campo02_trator", "cena_trator_preparo", "estrada03_posto", "cena_solo_vermelho_preparado", "take_pivo_alto",
+               "take_lavoura_fileiras_verdes"],
     "frete": ["estrada02_br163", "cena_rodovia_caminhoes", "cena04_caminhoes", "porto03_barcaca", "cena_rio_barcaca", "cena_estrada_poeira"],
     "credito": ["silos02_armazem", "campo02_trator", "cena_silos_metalicos", "cena_armazem_graos"],
-    "clima": ["chuva02_nuvens", "chuva01_lavoura", "chuva03_gotas", "cena_ceu_nuvens_cerrado", "cena_ceu_tempestade", "cena14_chuva_lavoura"],
+    "clima": ["chuva02_nuvens", "chuva01_lavoura", "chuva03_gotas", "cena_ceu_nuvens_cerrado", "cena_ceu_tempestade", "cena14_chuva_lavoura",
+              "take_chuva_estrada", "take_temporal_lavoura"],
     "seca": ["cena_solo_rachado", "cena_pasto_seco", "cena_ceu_por_do_sol"],  # não é tema: é a notícia de clima que fala de seca
     "cambio": ["porto02_navio", "cena_porto_navio", "cena05_porto"],
-    "safra": ["colheita03_frota", "colheita02_graneleiro", "cena_trator_preparo", "cena_colheitadeira_longe"],
+    "safra": ["colheita03_frota", "colheita02_graneleiro", "cena_trator_preparo", "cena_colheitadeira_longe",
+              "take_lavoura_fileiras_verdes", "take_soja_colheita_sol"],
     "mercado": ["porto02_navio", "cena05_porto", "porto03_barcaca", "cena_porto_navio", "cena_rio_barcaca"],
 }
 SECA = re.compile(r"\b(?:sec[ao]s?|estiagem|veranicos?|(?:falta|escassez) de chuvas?|sem chuvas?)\b", re.I)
@@ -101,6 +105,8 @@ FORMA
 - No máximo 2 números por fala. Cada `fala1` e cada `fala2` tem perto de {por_fala} palavras ditas em voz alta: uma ou duas frases curtas.
   Número conta como é lido ("99,54%" são 9 palavras; "R$ 27,6 bilhões", 6). O gancho e as falas, somados, ficam entre {min_palavras} e {max_palavras}.
 - `fala1`: o fato e o portal. `fala2`: o detalhe que importa para ele, que não repete a fala1.
+- Na 1ª notícia o `gancho_fala` já é o fato: deixe a `fala1` dela vazia (""). A `fala2` dela diz o portal e traz o
+  detalhe, sem repetir o número nem o fato do gancho; `titulo2` e `apoio2` também não repetem o número do gancho.
 - `gancho_fala`: uma frase que começa pelo número da 1ª notícia, com no máximo 7 palavras depois dele
   ("99,54% da safra de soja já foi vendida."). Um número só. O número é lido por extenso e a fala inteira tem até 16 palavras:
   havendo duas versões do número na notícia, use a mais curta (99,5% em vez de 99,54%), também em `numero`.
@@ -111,7 +117,9 @@ FORMA
   caiu foi a contratação de crédito, é "MENOS CRÉDITO CONTRATADO", nunca "DE QUEDA NOS JUROS". O que a notícia diz que
   pode ou deve acontecer leva isso no rótulo: "DA ÁREA PODE SER COLHIDA", "MILHÕES DE T PREVISTAS".
 - Cada notícia tem 2 telas. `titulo1` e `titulo2`: manchete de cada tela, até 8 palavras, diferentes entre si.
-  `apoio1` e `apoio2`: uma frase curta de cada tela, até 12 palavras, com outro fato da notícia (não repete a manchete).
+  `apoio1` e `apoio2`: card de cada tela, até 6 palavras (teto 8). `titulo1` e `apoio1` resumem o que a `fala1` diz;
+  `titulo2` e `apoio2`, o que a `fala2` diz. O card não repete a manchete.
+- Milhão e bilhão sempre com a unidade ("85,3 milhões de hectares") ou em R$/US$; manchete nunca diz "milhões" sem o número.
 - `trecho`: de 4 a 20 palavras copiadas sem mudar nada do `titulo` ou do `resumo`, que provam a fala1.
 - A tela e a fala usam o número do mesmo jeito que a notícia: se ela escreve "sete unidades", é "sete" nos dois.
 - `push_titulo`: até 45 caracteres, a notícia principal. `push_corpo`: até 130, as outras notícias do giro.
@@ -318,6 +326,11 @@ def ainda_nao_aconteceu(numero, item):
     return bool(frases_com) and all(INCERTO.search(f[:onde]) for f, onde in frases_com)
 
 
+# "chega a 85,3 milhões": de quê? Dinheiro (R$, US$) e "milhões de <unidade>" passam.
+SEM_UNIDADE = re.compile(r"(?<!R\$ )(?<!R\$)(?<!US\$ )(?<![\d.,])\d+(?:\.\d{3})*(?:,\d+)?\s+"
+                         r"(?:milhões|milhão|bilhões|bilhão)\b(?!\s+de\b)", re.I)
+
+
 def problemas_de_forma(giro, lista, pares):
     """Tudo o que dá para reprovar sem montar, de uma vez: o Gemini corrige num pedido só."""
     por_id, erros = {i["id"]: i for i in lista}, []
@@ -330,6 +343,16 @@ def problemas_de_forma(giro, lista, pares):
         if letras and len(texto) > letras:
             erros.append(f"{campo}: {len(texto)} caracteres, o máximo é {letras}: {texto!r}")
 
+    abre = giro["noticias"][0]
+    abre["fala1"] = ""  # a abertura é o fato da 1ª notícia; uma 2ª cena com o mesmo fato repetia o começo
+    do_gancho = numeros(giro["gancho_fala"]) | numeros(abre["numero"])
+    for campo in ("fala2", "titulo2", "apoio2"):
+        if do_gancho & numeros(abre[campo]):
+            erros.append(f"notícia 1 {campo}: repete o número do gancho; traga outro fato: {abre[campo]!r}")
+    for k, n in enumerate(giro["noticias"], 1):
+        for campo in ("fala1", "fala2", "titulo1", "titulo2", "apoio1", "apoio2"):
+            if achado := SEM_UNIDADE.search(n[campo]):
+                erros.append(f"notícia {k} {campo}: {achado.group(0)!r} sem unidade; diga de quê (de toneladas, de hectares)")
     ditas = palavras_de(marcar(giro["gancho_fala"]))
     if ditas > 16:
         erros.append(f"gancho_fala: lida em voz alta dá {ditas} palavras, o máximo é 16; corte {ditas - 16}: {giro['gancho_fala']!r}."
@@ -356,7 +379,7 @@ def problemas_de_forma(giro, lista, pares):
         for campo in ("titulo1", "titulo2"):
             limite(f"notícia {k} {campo}", n[campo], palavras=8)
         for campo in ("apoio1", "apoio2"):
-            limite(f"notícia {k} {campo}", n[campo], palavras=14)
+            limite(f"notícia {k} {campo}", n[campo], palavras=8)
         limite(f"notícia {k} rotulo", n["rotulo"] or "-", letras=34)
         if n["id"] in por_id and n["numero"] and ainda_nao_aconteceu(n["numero"], por_id[n["id"]]) and not INCERTO.search(n["rotulo"]):
             erros.append(f"notícia {k} rotulo: o portal diz que {n['numero']!r} ainda pode ou deve acontecer e a tela dá como feito:"
@@ -370,8 +393,9 @@ def problemas_de_forma(giro, lista, pares):
             if marcar(n[campo]).count("*{") > 2:
                 erros.append(f"notícia {k} {campo}: mais de 2 números: {n[campo]!r}")
         item = por_id.get(n["id"])
-        if item and not _portal_falado(item["portal"], _norm(n["fala1"])):
-            erros.append(f"notícia {k} fala1: diga o portal assim: \"segundo o {portal_falado(item['portal'])}\"; veio {n['fala1']!r}")
+        diz = "fala2" if k == 1 else "fala1"
+        if item and not _portal_falado(item["portal"], _norm(n[diz])):
+            erros.append(f"notícia {k} {diz}: diga o portal assim: \"segundo o {portal_falado(item['portal'])}\"; veio {n[diz]!r}")
         trecho = " ".join(n["trecho"].split())
         if item and not (4 <= len(trecho.split()) and any(trecho in " ".join(item[c].split()) for c in ("titulo", "resumo"))):
             erros.append(f"notícia {k} trecho: não é cópia exata do titulo nem do resumo: {trecho!r}")
@@ -464,11 +488,21 @@ def montar(pasta, dia, historico, giro, lista, pares):
                 return nome
         raise ValueError("acervo sem take livre")
 
+    def extras(tema, quantos, neutros):
+        """Takes que sobraram, do mesmo tema, para a cena longa trocar de fundo no meio."""
+        livres = [n for n in CLIPES.get(tema, []) + neutros if n not in usados and n not in proibidos]
+        livres = list(dict.fromkeys(livres))[:quantos]
+        usados.update(livres)
+        return livres
+
     roteiro, cenas, noticias, linhas, afirmacoes, comparativos, chave = [], [], [], [], [], [], []
+
+    tema_da_cena = {}
 
     def cena(ident, fala, tema, visual):
         roteiro.append([ident, fala, 0.2])
         cenas.append({"id": ident, "clipe": clipe(tema), **visual})
+        tema_da_cena[ident] = tema
 
     abre, item_abre = itens[0]
     if not abre["numero"]:
@@ -487,8 +521,11 @@ def montar(pasta, dia, historico, giro, lista, pares):
         else:  # o número da 1ª notícia já abriu o vídeo
             fato = {"tipo": "cards", "titulo": sem_ponto(n["titulo1"]),
                     "itens": [{"titulo": sem_ponto(n["apoio1"]), "rotulo": i["portal"].upper(), "cor": "verde"}]}
-        cena(ids[0], falas[0], takes[k - 1], {"fonte": fonte_de(i), "chamada": chamada, **fato})
-        cena(ids[1], falas[1], takes[k - 1],
+        if k == 1 and not n["fala1"]:
+            ids = ids[1:]  # a abertura já contou o fato
+        else:
+            cena(ids[0], falas[0], takes[k - 1], {"fonte": fonte_de(i), "chamada": chamada, **fato})
+        cena(ids[-1], falas[1], takes[k - 1],
              {"tipo": "cards", "fonte": fonte_de(i), "chamada": chamada, "titulo": sem_ponto(n["titulo2"]),
               "itens": [{"titulo": sem_ponto(n["apoio2"]), "rotulo": i["portal"].upper(), "cor": "ouro"}]})
         noticias.append({"url": i["url"], "titulo": i["titulo"], "portal": i["portal"], "tema": i["tema"],
@@ -526,12 +563,17 @@ def montar(pasta, dia, historico, giro, lista, pares):
             mudou = round(valor - antes, 2)
             derivados.append({"id": f"{cultura}_mudou", "valor": mudou, "formula": "A - B", "de": [f"{cultura}_hoje", f"{cultura}_antes"]})
             chave.append(chave_imea(valor, data_preco))
-            cards.append({"numero": reais_txt(valor), "rotulo": PRECO[cultura][1], "cor": "verde" if mudou >= 0 else "cinza",
+            cards.append({"numero": reais_txt(valor), "rotulo": PRECO[cultura][1], "cor": "verde" if mudou > 0 else "vermelho" if mudou < 0 else "cinza",
                           "titulo": "Igual ao pregão anterior" if not mudou else f"{'▲' if mudou > 0 else '▼'} {reais_txt(abs(mudou))} no dia"})
         cena(f"preco{k}", fala_de_preco(par, k == 1), par[0][0] if par[0][0] in culturas else "",
              {"tipo": "cards", "fonte": f"IMEA · Mato Grosso · {data_imea[8:10]}/{data_imea[5:7]}", "chamada": "PREÇO EM MT",
               "titulo": "Quanto fechou", "itens": cards})
     cena("fecho", FECHO, "", {"tipo": "fecho_app", "fonte": "Voz sintética.", "selo": SELO})
+    # Só depois de toda cena ter o seu: a abertura e o fecho são curtos; a de preço é a mais longa.
+    for c in cenas[1:-1]:
+        de_preco = c["id"].startswith("preco")
+        if mais := extras(tema_da_cena[c["id"]], 2 if de_preco else 1, NEUTROS if de_preco else []):
+            c["clipes_extra"] = mais
 
     cambio, cambio_dia, cambio_i = cotacao_ultima(pasta)
     url_ptax = "https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/"
@@ -636,7 +678,7 @@ def pelo_gemini(pasta, dia, historico, historico_path, lista, bloqueados):
         giro = gemini(PROMPT.format(semana=SEMANA[data.weekday()], dia=data.strftime("%d/%m/%Y"),
                                     bloqueados=", ".join(sorted(bloqueados)) or "nenhum", recentes="; ".join(recentes) or "nenhum",
                                     quantas=quantas, min_palavras=minimo, max_palavras=maximo,
-                                    por_fala=minimo // (2 * quantas), noticias=textos, erros=erros), ESQUEMA, 0.6)
+                                    por_fala=minimo // (2 * quantas - 1), noticias=textos, erros=erros), ESQUEMA, 0.6)
         try:
             tipo = defeito_de_tipo(giro)
             episodio, falhas = None, [tipo] if tipo else problemas_de_forma(giro, lista, pares)

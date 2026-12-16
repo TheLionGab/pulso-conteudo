@@ -117,7 +117,9 @@ def validar_clipes(episodio):
     manifesto = json.loads((ROOT / "assets/manifest.json").read_text())
     cultura = json.loads((ROOT / "config/clipes.json").read_text())["cultura"]
     assunto = cultura_do_episodio(episodio)
-    usados = [c["clipe"] for c in episodio["cenas"] if "clipe" in c]
+    if any("clipes_extra" in c and "clipe" not in c for c in episodio["cenas"]):
+        raise ValueError("cenas: clipes_extra exige clipe")
+    usados = [n for c in episodio["cenas"] if "clipe" in c for n in (c["clipe"], *c.get("clipes_extra", []))]
     for clipe in usados:
         if not manifesto.get(clipe, {}).get("destino", "").startswith("cenas/"):
             raise ValueError(f"cenas: clipe não canônico: {clipe}")
@@ -275,7 +277,7 @@ def escalas_faladas(texto):
 
 def frases_da_tela(cena):
     """Textos da cena como aparecem; o número grande vai junto do rótulo, que traz a escala ("R$ 27,6" + "BILHÕES")."""
-    livres = {k: v for k, v in cena.items() if k not in ("id", "tipo", "clipe", "chamada", "fonte", "numero", "rotulo")}
+    livres = {k: v for k, v in cena.items() if k not in ("id", "tipo", "clipe", "clipes_extra", "chamada", "fonte", "numero", "rotulo")}
     numero = f"{cena.get('numero', '')} {cena.get('rotulo', '')}".strip()
     return [*textos(livres), *([numero] if numero else [])]
 

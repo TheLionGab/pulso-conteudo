@@ -6,8 +6,8 @@ export const BEAT = 60 / 104;
 /** Reels: a interface do app (título "Reels", câmera) cobre até ~220 px no topo; base ~420 px;
  * largura da legenda 840. 24/11: o cabeçalho em 120 px ficava embaixo do título do Reels. */
 export const REELS = { topo: 232, baseLegenda: 420, larguraLegenda: 840, fonte: 52 };
-/** Topo do conteúdo das cenas: logo abaixo do cabeçalho. */
-export const TOPO_CENA = REELS.topo + 112;
+/** Topo do conteúdo das cenas: abaixo do cabeçalho, com folga mesmo na cena que ocupa a altura toda. */
+export const TOPO_CENA = REELS.topo + 136;
 /** Altura máxima da legenda (3 linhas de REELS.fonte, com o padding) mais 24 px de folga. */
 export const ALTURA_LEGENDA = 3 * Math.ceil(REELS.fonte * 1.18) + 34 + 24;
 /** DESIGN.md regra 6: altura útil da cena, do topo até a faixa da legenda. */

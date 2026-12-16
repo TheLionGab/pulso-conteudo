@@ -158,7 +158,8 @@ class RespostaForaDoEsquema(unittest.TestCase):
     def test_o_erro_de_duas_tentativas_atras_continua_no_pedido(self):
         longo, inventado = copy.deepcopy(self.boa), copy.deepcopy(self.boa)
         longo["gancho_fala"] = "99,5% da soja de Mato Grosso já foi vendida pelos produtores do Estado neste ano."
-        inventado["noticias"][0]["fala2"] = "O ritmo de vendas deve chegar a 99,9% até o fim deste mês em quase todo o Estado."
+        inventado["noticias"][0]["fala2"] = ("Segundo o Globo Rural, o ritmo de vendas deve chegar a 99,9% até o fim deste mês"
+                                             " em quase todo o Estado.")
         api = Gemini(longo, inventado, copy.deepcopy(self.boa))
         self.assertEqual(escrever(self.pasta, self.historico, api), "gemini")
         self.assertNotIn("mais antigas", api.prompts[1])
@@ -256,13 +257,30 @@ class Takes(unittest.TestCase):
         self.assertEqual(escrever(pasta, historico, Gemini()), "regra")
         e = json.loads((pasta / "episodio.json").read_text(encoding="utf-8"))
         ids = {n["tema"]: n["cenas"] for n in e["noticias"]}
-        return e, {tema: {c["clipe"] for c in e["cenas"] if c["id"] in cenas} for tema, cenas in ids.items()}
+        return e, {tema: {t for c in e["cenas"] if c["id"] in cenas for t in self.takes(c)} for tema, cenas in ids.items()}
+
+    @staticmethod
+    def takes(cena):
+        return [cena["clipe"], *cena.get("clipes_extra", [])]
 
     def test_noticia_de_boi_mostra_boi_e_so_ela(self):
         e, por_tema = self.clipes(NOTICIAS)
         self.assertLessEqual(por_tema["boi"], set(giro.CLIPES["boi"]))
-        das_outras = {c["clipe"] for c in e["cenas"]} - por_tema["boi"]
+        das_outras = {t for c in e["cenas"] for t in self.takes(c)} - por_tema["boi"]
         self.assertFalse(das_outras & set(giro.CLIPES["boi"]))
+
+    def test_cena_longa_troca_de_take_sem_repetir_no_episodio(self):
+        e, _ = self.clipes(NOTICIAS)
+        todos = [t for c in e["cenas"] for t in self.takes(c)]
+        self.assertEqual(len(todos), len(set(todos)))
+        preco = [c for c in e["cenas"] if c["id"].startswith("preco")]
+        self.assertTrue(preco and all(len(c["clipes_extra"]) == 2 for c in preco))
+        self.assertNotIn("clipes_extra", e["cenas"][0])
+        self.assertNotIn("clipes_extra", e["cenas"][-1])
+        ep.validar(e)
+        e["cenas"][1]["clipes_extra"] = [e["cenas"][0]["clipe"]]
+        with self.assertRaisesRegex(ValueError, "clipe repetido"):
+            ep.validar(e)
 
     def test_clima_de_seca_nao_mostra_chuva(self):
         for titulo, tema in (("Estiagem em Mato Grosso atrasa 12% do plantio", "seca"),
