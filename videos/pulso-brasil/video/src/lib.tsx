@@ -28,6 +28,15 @@ export const C = {
   mint: '#6EE7B7',
   greenSoft: 'rgba(16,185,129,0.14)',
   grey: '#717F94',
+  // dos vídeos aprovados (DESIGN.md, 16/12/2026)
+  ouro: '#FBBF24',
+  azul: '#60A5FA',
+  laranja: '#F97316',
+  /** número sem direção: nem alta nem queda */
+  neutro: '#E2E8F0',
+  card: 'rgba(15,20,25,0.97)',
+  borda: 'rgba(148,163,184,0.35)',
+  trilho: 'rgba(148,163,184,0.2)',
 };
 
 export const FONT = 'Inter, system-ui, sans-serif';

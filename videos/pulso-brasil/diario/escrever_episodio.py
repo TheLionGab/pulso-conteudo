@@ -268,7 +268,7 @@ def montar(pasta, dia, linhas):
          % (alta["localidade"], unidade, marcado(alta["valor"]), baixa["localidade"], marcado(baixa["valor"]),
             dado.day, "primeiro" if dado.day == 1 else extenso_int(dado.day)),
          {"tipo": "cards", "fonte": fonte, "chamada": "AS DUAS PONTAS", "titulo": "Mesmo produto, outra praça",
-          "itens": [{"titulo": alta["localidade"], "numero": txt_alta, "rotulo": "POR %s" % unidade.upper(), "cor": "verde"},
+          "itens": [{"titulo": alta["localidade"], "numero": txt_alta, "rotulo": "POR %s" % unidade.upper(), "cor": "neutro"},
                     {"titulo": baixa["localidade"], "numero": txt_baixa, "rotulo": "POR %s" % unidade.upper(), "cor": "cinza"}]})
     cena("lote", "Num lote de %s, essa distância soma %s." % (lote_fala, marcado(valor_lote)),
          {"tipo": "gancho_numero", "fonte": "Conta do Pulso sobre o IMEA de %s." % dado_curto, "chamada": "NO SEU LOTE",
@@ -280,7 +280,8 @@ def montar(pasta, dia, linhas):
              % (marcado(atual), unidade, sentido, marcado(anterior)),
              {"tipo": "cards", "fonte": "IMEA · Mato Grosso · %s e %s." % (data_ant[8:10] + "/" + data_ant[5:7], dado_curto),
               "chamada": "MATO GROSSO", "titulo": "A referência do Estado",
-              "itens": [{"titulo": "Indicador de %s" % dado_curto, "numero": reais_txt(atual), "cor": "verde"},
+              "itens": [{"titulo": "Indicador de %s" % dado_curto, "numero": reais_txt(atual),
+                         "cor": "verde" if atual > anterior else "vermelho" if atual < anterior else "cinza"},
                         {"titulo": "Pregão anterior", "numero": reais_txt(anterior), "cor": "cinza"}]})
     if quente:
         quando = "hoje" if quente["idade"] == 0 else "ontem"
@@ -293,13 +294,13 @@ def montar(pasta, dia, linhas):
          " Por isso a sua conta começa pela praça onde você entrega a produção.",
          {"tipo": "cards", "fonte": "IMEA é indicador, não preço de balcão.", "chamada": "ENTENDA",
           "titulo": "Pode pesar na praça",
-          "itens": [{"titulo": "Frete", "cor": "verde"}, {"titulo": "Logística", "cor": "cinza"}]})
+          "itens": [{"titulo": "Frete", "cor": "neutro"}, {"titulo": "Logística", "cor": "cinza"}]})
     cena("conta", "Antes de fechar negócio, faça a conta completa. Pegue o preço da sua praça, tire o frete"
          " e os descontos, e confira o prazo de pagamento."
          " Isso não é recomendação de venda: é informação para você decidir.",
          {"tipo": "cards", "fonte": "Não é recomendação de venda.", "chamada": "ANTES DE FECHAR",
           "titulo": "Compare o que sobra",
-          "itens": [{"titulo": "Preço da sua praça", "cor": "verde"},
+          "itens": [{"titulo": "Preço da sua praça", "cor": "neutro"},
                     {"titulo": "Menos frete, descontos e prazo", "cor": "cinza"}]})
     completar(roteiro)
     cena("fecho", FECHO,

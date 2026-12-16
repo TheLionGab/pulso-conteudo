@@ -520,7 +520,7 @@ def montar(pasta, dia, historico, giro, lista, pares):
                     "pergunta": sem_ponto(n["apoio1"])}
         else:  # o número da 1ª notícia já abriu o vídeo
             fato = {"tipo": "cards", "titulo": sem_ponto(n["titulo1"]),
-                    "itens": [{"titulo": sem_ponto(n["apoio1"]), "rotulo": i["portal"].upper(), "cor": "verde"}]}
+                    "itens": [{"titulo": sem_ponto(n["apoio1"]), "rotulo": i["portal"].upper(), "cor": "neutro"}]}
         if k == 1 and not n["fala1"]:
             ids = ids[1:]  # a abertura já contou o fato
         else:

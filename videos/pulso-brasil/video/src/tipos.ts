@@ -1,11 +1,11 @@
-export type Tom = 'verde' | 'azul' | 'ouro' | 'cinza' | 'vermelho';
+export type Tom = 'verde' | 'azul' | 'ouro' | 'laranja' | 'cinza' | 'vermelho' | 'neutro';
 type Base = { id: string; clipe?: string; clipes_extra?: string[]; fonte?: string };
 type Abertura = Base & { chamada: string; titulo: string };
 type Item = { rotulo: string; numero: string; percentual: number; cor?: Tom };
 type Card = { titulo: string; rotulo?: string; texto?: string; cor?: Tom; numero?: string; percentual?: number };
 
 export type Cena =
-  | (Abertura & { tipo: 'gancho_numero'; numero: string; rotulo: string; percentual?: number; mapa_mt?: string; pergunta?: string })
+  | (Abertura & { tipo: 'gancho_numero'; numero: string; rotulo: string; cor?: Tom; percentual?: number; mapa_mt?: string; pergunta?: string })
   | (Abertura & { tipo: 'serie_linha'; pontos: {rotulo: string; valor: number}[] })
   | (Abertura & { tipo: 'barras'; itens: Item[]; nota: string })
   | (Abertura & { tipo: 'mapa_regioes'; regioes: Record<string, number>; mapa_mt?: string })

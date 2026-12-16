@@ -4,13 +4,11 @@ import { MapaBR } from './MapaBR';
 import { ALTURA_CENA, BEAT, LogoMarca, TOPO_CENA } from './chrome';
 import type { Cena, Janela, Palavra, Tom } from './tipos';
 
-const GREEN = '#34D399';
-const GOLD = '#FBBF24';
-const BLUE = '#60A5FA';
-const cores: Record<Tom, string> = { verde: GREEN, ouro: GOLD, azul: BLUE, cinza: '#94A3B8', vermelho: C.red };
+/** DESIGN.md, paleta: verde só para alta, vermelho só para queda; número sem direção é neutro. */
+const cores: Record<Tom, string> = { verde: C.greenLight, vermelho: C.red, cinza: C.muted, neutro: C.neutro, ouro: C.ouro, azul: C.azul, laranja: C.laranja };
 /** Texto solto sobre a filmagem (sem card) precisa de sombra: o meio do quadro é claro. */
 const SOMBRA = '0 3px 18px rgba(0,0,0,.85)';
-const box: React.CSSProperties = { background: 'linear-gradient(150deg,rgba(15,27,25,.96),rgba(7,14,18,.95))', border: '2px solid rgba(148,163,184,.35)', borderRadius: 32, padding: '26px 32px', boxShadow: '0 22px 70px rgba(0,0,0,.4)' };
+const box: React.CSSProperties = { background: C.card, border: `2px solid ${C.borda}`, borderRadius: 32, padding: '26px 32px', boxShadow: '0 22px 70px rgba(0,0,0,.4)' };
 const label: React.CSSProperties = { textShadow: SOMBRA, fontFamily: FONT, fontWeight: 800, fontSize: 28, letterSpacing: 2, color: C.muted, textTransform: 'uppercase' };
 const headline: React.CSSProperties = { textShadow: SOMBRA, fontFamily: FONT, fontWeight: 900, fontSize: 72, lineHeight: 1.07, letterSpacing: -1.5, color: C.text };
 /** DESIGN.md regra 8: fonte e data numa linha só, em C.muted. */
@@ -46,9 +44,9 @@ const Bar: React.FC<{ value: number; color: string; zero?: number; k?: number }>
   const w = Math.abs(value) * k;
   const esquerda = value < 0 ? zero - w : zero;
   return (
-    <div style={{ position: 'relative', width: '100%', height: 38, borderRadius: 12, background: 'rgba(148,163,184,.2)', overflow: 'hidden' }}>
+    <div style={{ position: 'relative', width: '100%', height: 38, borderRadius: 12, background: C.trilho, overflow: 'hidden' }}>
       <div style={{ position: 'absolute', left: `${esquerda}%`, width: `${w}%`, top: 0, bottom: 0, background: color, borderRadius: 12 }} />
-      {zero > 0 && zero < 100 && <div style={{ position: 'absolute', left: `calc(${zero}% - 2px)`, width: 4, top: -6, bottom: -6, background: '#E2E8F0' }} />}
+      {zero > 0 && zero < 100 && <div style={{ position: 'absolute', left: `calc(${zero}% - 2px)`, width: 4, top: -6, bottom: -6, background: C.neutro }} />}
     </div>
   );
 };
@@ -72,19 +70,21 @@ const ditoEm = (numero: string, palavras: Palavra[], inicio: number) =>
 
 const Conteudo: React.FC<ConteudoProps> = ({ dados, t, inicio, cta, palavras }) => {
   switch (dados.tipo) {
-    case 'gancho_numero':
+    case 'gancho_numero': {
+      const cor = cores[dados.cor ?? 'neutro'];
       return <>
-        <Titulo {...dados} cor={GREEN} primeira />
+        <Titulo {...dados} cor={C.ouro} primeira />
         {/* quadro 0 já mostra o número inteiro (é a capa no feed); o soco de escala só reforça */}
         <div style={{ transform: `scale(${1 + 0.06 * Math.exp(-4 * Math.max(0, t - inicio)) * Math.cos(9 * Math.max(0, t - inicio))})`, transformOrigin: '0% 50%' }}>
-          <Numero valor={dados.numero} tamanho={Math.min(240, Math.floor(1550 / dados.numero.length))} cor={GREEN} margem="12px 0 0" />
+          <Numero valor={dados.numero} tamanho={Math.min(240, Math.floor(1550 / dados.numero.length))} cor={cor} margem="12px 0 0" />
         </div>
         {/* a vírgula do número desce além da linha: o rótulo fica abaixo dela */}
         <div style={{ ...label, fontSize: 32, color: C.text, letterSpacing: 1, marginTop: 22 }}>{dados.rotulo}</div>
-        {dados.percentual !== undefined && <div style={{ marginTop: 12 }}><Bar value={dados.percentual} color={GREEN} k={prog(t, inicio + 0.2, 0.8)} /></div>}
+        {dados.percentual !== undefined && <div style={{ marginTop: 12 }}><Bar value={dados.percentual} color={cor} k={prog(t, inicio + 0.2, 0.8)} /></div>}
         {dados.mapa_mt && <div style={{ marginTop: 22 }}><MapaBR altura={440} fracao={{}} rotuloMT={dados.mapa_mt} /></div>}
-        {dados.pergunta && <div style={{ ...box, ...texto, marginTop: 16, borderColor: GREEN, fontWeight: 800, fontSize: 42 }}>{dados.pergunta}</div>}
+        {dados.pergunta && <div style={{ ...box, ...texto, marginTop: 16, fontWeight: 800, fontSize: 42 }}>{dados.pergunta}</div>}
       </>;
+    }
     case 'serie_linha': {
       const valores = dados.pontos.map((p) => p.valor);
       const baixo = Math.min(...valores);
@@ -104,16 +104,16 @@ const Conteudo: React.FC<ConteudoProps> = ({ dados, t, inicio, cta, palavras }) 
       const kLinha = prog(t, inicio, 1.2);
       const kPico = prog(t, inicio + 0.9, 0.4);
       return <>
-        <Titulo {...dados} cor={BLUE} />
-        <div style={{ ...box, borderColor: BLUE, marginTop: 32 }}>
+        <Titulo {...dados} cor={C.azul} />
+        <div style={{ ...box, borderColor: C.azul, marginTop: 32 }}>
           <svg width="100%" viewBox="0 0 820 420" style={{ opacity: prog(t, inicio, 0.5) }}>
             {/* guia do máximo (o valor vai no rótulo do pico) e do mínimo, com o valor à direita */}
-            {[0, 1].map((y) => <line key={y} x1={30} x2={680} y1={Y(y)} y2={Y(y)} stroke="rgba(148,163,184,.35)" strokeWidth={2} strokeDasharray="8 10" />)}
+            {[0, 1].map((y) => <line key={y} x1={30} x2={680} y1={Y(y)} y2={Y(y)} stroke={C.borda} strokeWidth={2} strokeDasharray="8 10" />)}
             {alto !== baixo && <text x={790} y={Y(1) + 40} textAnchor="end" fill={C.muted} fontFamily={FONT} fontWeight={700} fontSize={26}>MÍN {num(baixo)}</text>}
-            <path d={pathDe(ate(pontos, kLinha), 640, 300)} transform="translate(30 60)" stroke={BLUE} strokeWidth={9} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+            <path d={pathDe(ate(pontos, kLinha), 640, 300)} transform="translate(30 60)" stroke={C.azul} strokeWidth={9} fill="none" strokeLinejoin="round" strokeLinecap="round" />
             {kPico > 0 && <g opacity={kPico}>
-              <circle cx={X(px)} cy={Y(py)} r={14} fill={GOLD} stroke="#05070A" strokeWidth={4} />
-              <text x={Math.min(Math.max(X(px), 130), 560)} y={Y(py) - 26} textAnchor="middle" fill={GOLD} fontFamily={FONT} fontWeight={900} fontSize={30}>
+              <circle cx={X(px)} cy={Y(py)} r={14} fill={C.ouro} stroke={C.bg} strokeWidth={4} />
+              <text x={Math.min(Math.max(X(px), 130), 560)} y={Y(py) - 26} textAnchor="middle" fill={C.ouro} fontFamily={FONT} fontWeight={900} fontSize={30}>
                 PICO {dados.pontos[iPico].rotulo} · {num(alto)}
               </text>
             </g>}
@@ -128,12 +128,12 @@ const Conteudo: React.FC<ConteudoProps> = ({ dados, t, inicio, cta, palavras }) 
     case 'barras': {
       const { zero, w } = larguras(dados.itens);
       return <>
-        <Titulo {...dados} cor={GREEN} />
+        <Titulo {...dados} cor={C.azul} />
         <div style={{ ...box, marginTop: 20, padding: '20px 32px' }}>
           {dados.itens.map((item, i) => {
-            const cor = cores[item.cor ?? (i === 0 ? 'cinza' : 'verde')];
+            const cor = cores[item.cor ?? (i === 0 ? 'cinza' : 'neutro')];
             // DESIGN.md regras 5 e 6: número de 150 px e espaços curtos, para 2 itens caberem sem encolher.
-            return <div key={i} style={i === 0 ? undefined : { borderTop: '2px solid rgba(148,163,184,.25)', marginTop: 18, paddingTop: 14 }}>
+            return <div key={i} style={i === 0 ? undefined : { borderTop: `2px solid ${C.trilho}`, marginTop: 18, paddingTop: 14 }}>
               <div style={{ ...label, fontSize: 28, color: cor }}>{item.rotulo}</div>
               <Numero valor={item.numero} tamanho={150} cor={cor} margem="0 0 8px" />
               <Bar value={w[i]} zero={zero} color={cor} k={prog(t, inicio + 0.25 + 0.35 * i, 0.7)} />
@@ -141,19 +141,19 @@ const Conteudo: React.FC<ConteudoProps> = ({ dados, t, inicio, cta, palavras }) 
           })}
           {zero === 50 && <div style={{ ...label, fontSize: 22, display: 'flex', justifyContent: 'space-between', marginTop: 12 }}><span>◀ CAIU</span><span>0</span><span>SUBIU ▶</span></div>}
         </div>
-        <div style={{ ...texto, fontWeight: 800, fontSize: 36, color: GREEN, textAlign: 'center', marginTop: 16 }}>{dados.nota}</div>
+        <div style={{ ...texto, fontWeight: 800, fontSize: 36, color: C.neutro, textAlign: 'center', marginTop: 16 }}>{dados.nota}</div>
       </>;
     }
     case 'mapa_regioes':
       return <>
-        <Titulo {...dados} cor={GREEN} />
+        <Titulo {...dados} cor={C.azul} />
         <div style={{ ...box, marginTop: 32 }}><MapaBR altura={720} fracao={dados.regioes} rotuloMT={dados.mapa_mt} /></div>
       </>;
     case 'cards':
       return <>
-        <Titulo {...dados} cor={cores[dados.itens[0].cor ?? 'verde']} />
+        <Titulo {...dados} cor={C.ouro} />
         {dados.itens.map((item, i) => {
-          const cor = cores[item.cor ?? 'verde'];
+          const cor = cores[item.cor ?? 'neutro'];
           // 2 preços na tela: o 1º abre a cena, o 2º entra quando é dito.
           const entra = i > 0 && item.numero ? prog(t, ditoEm(item.numero, palavras, inicio) - 0.25, 0.3) : 1;
           return <div key={i} style={{ ...box, borderColor: cor, marginTop: i === 0 ? 22 : 20, opacity: entra, transform: `translateY(${(1 - entra) * 30}px)` }}>
@@ -167,27 +167,27 @@ const Conteudo: React.FC<ConteudoProps> = ({ dados, t, inicio, cta, palavras }) 
       </>;
     case 'checklist_acao':
       return <>
-        <Titulo {...dados} cor={GOLD} />
-        <div style={{ ...box, ...texto, fontWeight: 800, fontSize: 46, borderColor: GOLD, marginTop: 36 }}>{dados.destaque}</div>
+        <Titulo {...dados} cor={C.ouro} />
+        <div style={{ ...box, ...texto, fontWeight: 800, fontSize: 46, borderColor: C.ouro, marginTop: 36 }}>{dados.destaque}</div>
         <div style={{ ...box, marginTop: 28 }}>
-          <div style={{ ...label, color: GREEN }}>O QUE CONFERIR</div>
+          <div style={{ ...label, color: C.ouro }}>O QUE CONFERIR</div>
           <div style={{ ...texto, fontSize: 43, fontWeight: 800, marginTop: 18 }}>{dados.acao}</div>
-          <div style={{ ...texto, fontSize: 34, fontWeight: 600, color: '#D6E0EA', marginTop: 26 }}>{dados.apoio}</div>
+          <div style={{ ...texto, fontSize: 34, fontWeight: 600, color: C.neutro, marginTop: 26 }}>{dados.apoio}</div>
         </div>
       </>;
     case 'fecho_app':
       return <>
         <div style={{ display: 'flex', justifyContent: 'center', marginTop: 40 }}><LogoMarca size={170} k={clamp01(pop(t, inicio))} id="fecho" brilho={0.3} /></div>
-        <div style={{ ...headline, marginTop: 42, textAlign: 'center', fontSize: 82 }}>PULSO <span style={{ color: GREEN }}>NEWS</span></div>
+        <div style={{ ...headline, marginTop: 42, textAlign: 'center', fontSize: 82 }}>PULSO <span style={{ color: C.greenLight }}>NEWS</span></div>
         <div style={{ fontFamily: FONT, fontSize: 34, fontWeight: 700, color: C.muted, textAlign: 'center', marginTop: 16 }}>DO PULSO DO CAMPO</div>
-        <div style={{ ...box, ...texto, marginTop: 46, borderColor: GREEN, textAlign: 'center', fontSize: 49, fontWeight: 800, lineHeight: 1.2 }}>{cta}</div>
+        <div style={{ ...box, ...texto, marginTop: 46, borderColor: C.greenLight, textAlign: 'center', fontSize: 49, fontWeight: 800, lineHeight: 1.2 }}>{cta}</div>
         {/* CTA como botão: entra com mola depois do texto e pulsa na batida da trilha */}
         <div style={{ display: 'flex', justifyContent: 'center', marginTop: 44 }}>
           <div style={{
             transform: `scale(${(0.6 + 0.4 * clamp01(pop(t, inicio + 0.6))) * (1 + 0.035 * Math.exp(-((Math.max(0, t - inicio) % BEAT) / BEAT) * 5))})`,
             opacity: clamp01(pop(t, inicio + 0.6) * 1.5),
-            background: `linear-gradient(90deg, ${GREEN}, #10B981)`, borderRadius: 999, padding: '26px 52px',
-            boxShadow: '0 0 50px rgba(52,211,153,.45)', fontFamily: FONT, fontWeight: 900, fontSize: 40, letterSpacing: 1, color: '#04130D', textAlign: 'center',
+            background: `linear-gradient(90deg, ${C.greenLight}, ${C.green})`, borderRadius: 999, padding: '26px 52px',
+            boxShadow: '0 0 50px rgba(52,211,153,.45)', fontFamily: FONT, fontWeight: 900, fontSize: 40, letterSpacing: 1, color: C.bg, textAlign: 'center',
           }}>{dados.selo}</div>
         </div>
       </>;

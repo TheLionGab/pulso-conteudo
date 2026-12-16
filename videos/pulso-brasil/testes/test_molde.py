@@ -133,6 +133,11 @@ class Molde(unittest.TestCase):
         for arquivo in exemplos:
             validar(json.loads(arquivo.read_text()))
 
+    def test_cor_das_cenas_so_vem_da_paleta(self):
+        # DESIGN.md: nenhuma cor fora de C (lib.tsx); o chrome.tsx fica de fora pelo desenho do logo.
+        for arquivo in ("scenesBR.tsx", "MapaBR.tsx", "PulsoBrasil.tsx"):
+            self.assertEqual(re.findall(r"#[0-9A-Fa-f]{6}\b", (ROOT / "video/src" / arquivo).read_text()), [], arquivo)
+
     def test_schema_numeros_chave(self):
         exemplo = json.loads((ROOT / 'exemplos/2026-11-04-soja.json').read_text())
         with self.assertRaisesRegex(ValueError, 'numeros_chave'):

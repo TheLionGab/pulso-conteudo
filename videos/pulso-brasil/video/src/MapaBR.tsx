@@ -38,7 +38,7 @@ export const MapaBR: React.FC<{
         key={r}
         d={PATHS[r]}
         fill={corForcada[r] ?? cor(fracao[r] ?? 0)}
-        stroke={destaque === r ? '#FBBF24' : '#0B1017'}
+        stroke={destaque === r ? C.ouro : C.bg2}
         strokeWidth={destaque === r ? 8 : 4}
         strokeLinejoin="round"
       />
@@ -46,15 +46,15 @@ export const MapaBR: React.FC<{
     {Object.entries(rotulos).map(([r, txt]) => {
       const q = xy(POS[r].lon, POS[r].lat);
       return (
-        <g key={r} fontFamily={FONT} textAnchor="middle" fill={C.text} paintOrder="stroke" stroke="#05070A" strokeWidth={10} strokeLinejoin="round">
+        <g key={r} fontFamily={FONT} textAnchor="middle" fill={C.text} paintOrder="stroke" stroke={C.bg} strokeWidth={10} strokeLinejoin="round">
           <text x={q.x} y={q.y} fontSize={36} fontWeight={800} paintOrder="stroke">{r.toUpperCase()}</text>
           <text x={q.x} y={q.y + 62} fontSize={62} fontWeight={900} paintOrder="stroke">{txt}</text>
         </g>
       );
     })}
     {rotuloMT !== undefined && (
-      <g fontFamily={FONT} textAnchor="middle" fill={C.text} paintOrder="stroke" stroke="#05070A" strokeWidth={10} strokeLinejoin="round">
-        <path d={PATH_MT} fill="#FBBF24" fillOpacity={0.28} stroke="#FBBF24" strokeWidth={8} paintOrder="normal" />
+      <g fontFamily={FONT} textAnchor="middle" fill={C.text} paintOrder="stroke" stroke={C.bg} strokeWidth={10} strokeLinejoin="round">
+        <path d={PATH_MT} fill={C.ouro} fillOpacity={0.28} stroke={C.ouro} strokeWidth={8} paintOrder="normal" />
         <text x={xy(-55.6, -12.2).x} y={xy(-55.6, -12.2).y} fontSize={36} fontWeight={800} paintOrder="stroke">MT</text>
         <text x={xy(-55.6, -12.2).x} y={xy(-55.6, -12.2).y + 62} fontSize={62} fontWeight={900} paintOrder="stroke">{rotuloMT}</text>
       </g>
