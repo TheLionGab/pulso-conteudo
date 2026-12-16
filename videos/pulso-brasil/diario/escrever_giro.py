@@ -55,18 +55,38 @@ CLIPES = {
     "clima": ["chuva02_nuvens", "chuva01_lavoura", "chuva03_gotas", "cena_ceu_nuvens_cerrado", "cena_ceu_tempestade", "cena14_chuva_lavoura",
               "take_chuva_estrada", "take_temporal_lavoura"],
     "seca": ["cena_solo_rachado", "cena_pasto_seco", "cena_ceu_por_do_sol"],  # não é tema: é a notícia de clima que fala de seca
+    "tempo": ["cena_ceu_nuvens_cerrado", "campo03_horizonte", "cena_ceu_por_do_sol"],  # idem: clima sem chuva nem seca certas
     "cambio": ["porto02_navio", "cena_porto_navio", "cena05_porto"],
     "safra": ["colheita03_frota", "colheita02_graneleiro", "cena_trator_preparo", "cena_colheitadeira_longe",
               "take_lavoura_fileiras_verdes", "take_soja_colheita_sol"],
     "mercado": ["porto02_navio", "cena05_porto", "porto03_barcaca", "cena_porto_navio", "cena_rio_barcaca"],
 }
-SECA = re.compile(r"\b(?:sec[ao]s?|estiagem|veranicos?|(?:falta|escassez) de chuvas?|sem chuvas?)\b", re.I)
+DE_CHUVA = {"chuva01_lavoura", "chuva02_nuvens", "chuva03_gotas", "cena_ceu_tempestade", "cena14_chuva_lavoura",
+            "take_chuva_estrada", "take_temporal_lavoura", "take_soja_chuva_folhas"}
+SECA = re.compile(r"\b(?:sec[ao]s?|estiagem|estiagens|veranicos?|(?:falta|escassez) de chuvas?|"
+                  r"sem (?:previsão de |sinal de )?(?:(?:retorno|volta) d[ae] )?chuvas?)\b", re.I)
+TEMPO = re.compile(r"\bchuv|\bchove|\btempora(?:l|is)\b|\btempestade", re.I)
+# Take de chuva só entra quando o título afirma chuva caindo e nada nele nega, adia ou duvida. Fora disso, céu neutro:
+# errar para o neutro ninguém nota; chuva em notícia de estiagem o produtor vê na hora.
+# Milímetro e "chuva cai" não afirmam nada: "100 mm em 90 dias" é pouca chuva e "chuva cai 40%" é queda.
+CHOVEU = re.compile(r"\b(?:tempora(?:l|is)|tempestades?|granizo|enchentes?|excesso de chuvas?)\b|"
+                    r"\balag(?:a|am|ou|aram|ad[oa]s?|amentos?)\b|"
+                    r"\bchuvas? (?:fortes?|intensas?|volumosas?|acima da média|ating\w+(?! \d)|"
+                    r"(?:volt|retorn|cheg)(?:a|am|ou|aram)(?! a (?:\d|\w+[aei]r\b))|"
+                    r"favorece\w*|benefici\w+|prejudic\w+|atrapalh\w+|alivi\w+)\b", re.I)
+DUVIDA = re.compile(r"\?|\b(?:não|sem|nem|nenhum\w*|nunca|nada|falta\w*|ausência|escass\w*|atraso|demor\w*|tard\w*|irregular\w*|abaixo|"
+                    r"pouc[ao]s?|menos|menor|fracas?|insuficiente\w*|aguard\w*|esper\w*|quando|só|apenas|até|se|deve\w*|pode\w*|prev\w+|"
+                    r"fim|metade|pior|falh\w*|longe|parou|pararam|cess\w*|diminu\w*|trégua|depend\w*|precis\w*|ped\w+|risco|alerta)\b", re.I)
+
+
+def de_chuva(titulo):
+    return bool(CHOVEU.search(titulo)) and not DUVIDA.search(titulo) and not SECA.search(titulo)
 
 
 def de_seca(titulo):
-    """Título que fala de seca e não da chuva que volta ("Chuva põe fim à seca" usa take de chuva)."""
+    """Título que fala de seca e mais nada de chuva; com as duas coisas ("Chuva põe fim à seca"), nem seca nem chuva: céu neutro."""
     resto, achados = SECA.subn("", titulo)
-    return bool(achados) and not re.search(r"\bchuvas?\b", resto, re.I)
+    return bool(achados) and not TEMPO.search(resto)
 
 
 NEUTROS = ["silos02_armazem", "cena_silos_metalicos", "cena03_silos", "cena_armazem_graos", "campo02_trator",
@@ -540,22 +560,27 @@ def montar(pasta, dia, historico, giro, lista, pares):
     temas = [i["tema"] for _, i in itens]
     nomes = [NOME_TEMA[t] for t in temas]
     culturas = {c for c in ("soja", "milho", "boi") if c in temas}
-    takes = ["seca" if i["tema"] == "clima" and de_seca(i["titulo"]) else i["tema"] for _, i in itens]
+    takes = [i["tema"] if i["tema"] != "clima" or de_chuva(i["titulo"]) else "seca" if de_seca(i["titulo"]) else "tempo" for _, i in itens]
+    # Vale para todo tema: "Déficit hídrico reduz a soja" usa takes de soja, menos os de chuva.
+    secos = {i["tema"] for _, i in itens if not de_chuva(i["titulo"])}
     proibidos = {c for c, cultura in ler(ROOT / "config/clipes.json")["cultura"].items() if cultura not in culturas}
     usados = set()
+
+    def livre(nome, tema):
+        return nome not in usados and nome not in proibidos and not (tema in secos and nome in DE_CHUVA)
 
     def clipe(tema):
         opcoes = CLIPES.get(tema, [])
         giro_do_dia = data.toordinal() % len(opcoes) if opcoes else 0  # o mesmo tema não abre sempre com o mesmo take
         for nome in opcoes[giro_do_dia:] + opcoes[:giro_do_dia] + NEUTROS:
-            if nome not in usados and nome not in proibidos:
+            if livre(nome, tema):
                 usados.add(nome)
                 return nome
         raise ValueError("acervo sem take livre")
 
     def extras(tema, quantos, neutros):
         """Takes que sobraram, do mesmo tema, para a cena longa trocar de fundo no meio."""
-        livres = [n for n in CLIPES.get(tema, []) + neutros if n not in usados and n not in proibidos]
+        livres = [n for n in CLIPES.get(tema, []) + neutros if livre(n, tema)]
         livres = list(dict.fromkeys(livres))[:quantos]
         usados.update(livres)
         return livres
