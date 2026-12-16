@@ -45,7 +45,11 @@ Diário na nuvem: `.github/workflows/pulso-brasil-diario.yml` roda o mesmo
 `pulso-brasil.sh` no GitHub Actions (dados por `diario/coletar_dados.py`, acervo do bucket privado
 `pulso-acervo` por `assets/baixar_acervo.py`, modelo sherpa-onnx do release do
 k2-fsa). Agenda: **04:40 e, de reserva, 05:20 Cuiabá** (publicar automático com `PULSO_PUBLICAR_AGENDADO=true`).
-Push no app: **06:00 Cuiabá** (`push-pulso-news-diario`, Pulso-Do-Campo). Reserva no Mac:
+O Supabase do app também dispara o workflow às 04:40 e 05:15 (`pulso-brasil-disparo` e `pulso-brasil-disparo-reserva`, em
+`supabase/manual/pulso-brasil-disparo-cron.sql` do Pulso-Do-Campo), porque o schedule do GitHub atrasa.
+Alerta às **05:45**: sem episódio publicado no dia, ou sem pedido de disparo, os admins do app recebem push às 05:50
+(`supabase/alerta-ausencia-cron.sql`, nesta pasta).
+Push no app: cron de hora em hora, das 06:00 às 15:00 (`push-pulso-news-diario`, Pulso-Do-Campo). Reserva no Mac:
 `~/bin/lion-pulso-manha-diario` + `com.lion.pulso-manha-diario.plist` (05:10 e 05:40).
 
 Roteiro diário: `diario/escrever_giro.py <pasta> <AAAA-MM-DD> [historico.jsonl]`, o giro do dia (`DESIGN.md`, "Giro
@@ -61,3 +65,5 @@ Visual: `DESIGN.md` nesta pasta, com os vídeos aprovados em `referencia/aprovad
 
 Verificação offline: `python3 -m unittest discover -s testes -v`.
 Com as dependências Node instaladas: `cd video && npx tsc --noEmit`.
+Teste visual: `python3 testes/visual.py` renderiza cenas reais sobre filmagem branca e mede contraste, tamanho do número,
+faixa da legenda e entrada do preço com a voz. `--props <props.json> --public <video/public>` mede um render já feito.

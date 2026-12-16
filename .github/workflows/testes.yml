@@ -37,11 +37,11 @@ jobs:
         working-directory: videos/pulso-brasil
         run: python -m unittest discover -s testes -v
 
-  # Prova que o Remotion instala, empacota e renderiza no mesmo Linux do diário (composição vazia:
-  # sem material, voz nem segredo).
+  # Prova que o Remotion instala, empacota e renderiza no mesmo Linux do diário, e mede cenas reais (contraste,
+  # tamanho do número, faixa da legenda, preço com a voz) sobre filmagem branca: sem acervo, voz nem segredo.
   render:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -49,9 +49,15 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 22
-      - name: bibliotecas do Chrome do Remotion
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.12'
+      - name: numpy, mesma versão do diário
+        run: python -m pip install --disable-pip-version-check --quiet numpy==2.4.6
+      - name: ffmpeg e bibliotecas do Chrome do Remotion
         run: |
           sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg
           sudo apt-get install -y -qq libnss3 libnspr4 libdbus-1-3 libatk1.0-0t64 libatk-bridge2.0-0t64 \
             libasound2t64 libxrandr2 libxkbcommon0 libxfixes3 libxcomposite1 libxdamage1 libgbm1 libcups2t64 \
             libdrm2 libpango-1.0-0 libcairo2
@@ -62,3 +68,6 @@ jobs:
           npx remotion versions
           npx tsc --noEmit
           npx remotion render src/index.ts PulsoBrasil "$RUNNER_TEMP/vazio.mp4" --concurrency=2
+      - name: cenas reais medidas contra o DESIGN.md
+        working-directory: videos/pulso-brasil
+        run: python testes/visual.py

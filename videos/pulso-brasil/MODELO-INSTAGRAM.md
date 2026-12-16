@@ -1,5 +1,8 @@
 # Modelo do Instagram do Pulso (02/12/2026)
 
+> **HISTÓRICO (16/12/2026).** Não siga este arquivo para criar ou mudar vídeo: o visual e as regras que valem estão no
+> `DESIGN.md`, com os vídeos aprovados em `referencia/aprovados.jpg`. Fica só como registro dos números de 02/12.
+
 Fonte: aba Reels de @pulsodocampo, lida em 02/12/2026 (visualizações públicas da grade; curtidas e
 comentários da página de cada Reel). 19 Reels, de 17/08 (app) e 09/10 a 24/11. Conta com 113 seguidores:
 quase toda visualização vem de quem não segue, então a capa e o 1º segundo decidem.

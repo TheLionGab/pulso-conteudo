@@ -11,9 +11,11 @@ Um produto só: o **Pulso Brasil**, vídeo diário que entra no app Pulso do Cam
 |---|---|---|
 | Molde do vídeo diário | `videos/pulso-brasil/` | `.github/workflows/pulso-brasil-diario.yml`, crons `40 8` e `20 9` (04:40 e 05:20 Cuiabá) |
 | Roteiro | `videos/pulso-brasil/diario/escrever_giro.py` (giro de 3 ou 4 notícias; Gemini, com reserva por regra) | o workflow |
+| Disparo pelo Supabase | crons `pulso-brasil-disparo` e `pulso-brasil-disparo-reserva` no Supabase do app | 04:40 e 05:15 |
+| Alerta de ausência | `videos/pulso-brasil/supabase/alerta-ausencia-cron.sql` (push aos admins do app) | 05:45 |
 | Disparo de reserva no Mac | `~/bin/lion-pulso-manha-diario` (launchd `com.lion.pulso-manha-diario`) | 05:10 e 05:40 |
 | Publicar no app | `scripts/pulso-news/publicar.mjs` da `main` do Pulso-Do-Campo | o workflow, com gates verdes |
-| Push do episódio | cron `push-pulso-news-diario` no Supabase do app | 06:00 Cuiabá |
+| Push do episódio | cron `push-pulso-news-diario` no Supabase do app | cron de hora em hora, das 06:00 às 15:00 |
 | Semanal | `tools/pulso-semanal/` (launchd `com.lion.pulso-news-semanal`) | domingo |
 
 Não existe outro vídeo nem outro molde. Os projetos HyperFrames de 10/2026, marketing, institucional
@@ -38,6 +40,7 @@ ressuscitar, copiar nem usar de referência. O gerador antigo `scripts/pulso-new
 
 - `cd videos/pulso-brasil && python3 -m unittest discover -s testes -v`
 - `cd videos/pulso-brasil/video && npx tsc --noEmit` (com `npm ci` feito)
+- `cd videos/pulso-brasil && python3 testes/visual.py` (mudança visual; precisa de numpy, ffmpeg e `npm ci` feito)
 - Render e gates: `videos/pulso-brasil/README.md`.
 
 ## Limites

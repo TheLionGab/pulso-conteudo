@@ -1,4 +1,13 @@
 {
+  "take_chuva_estrada": {"origem": "fundos-omni/take_chuva_estrada.mp4", "destino": "cenas/take_chuva_estrada.mp4", "sha256": "b1c0b9a6946399301637ce11c5b55024687dc85cce97842aa192bc7dd1f53d34"},
+  "take_lavoura_fileiras_verdes": {"origem": "fundos-omni/take_lavoura_fileiras_verdes.mp4", "destino": "cenas/take_lavoura_fileiras_verdes.mp4", "sha256": "37a2fdfcef894c36a204517293320bc02921c02f5ba9ae841de45b3b4fb2e411"},
+  "take_lavoura_por_do_sol": {"origem": "fundos-omni/take_lavoura_por_do_sol.mp4", "destino": "cenas/take_lavoura_por_do_sol.mp4", "sha256": "e025fcbb2749685e54a8b7b99d9b157b2a6051146bf4c8ee1a65c1473999fb30"},
+  "take_milho_barba": {"origem": "fundos-omni/take_milho_barba.mp4", "destino": "cenas/take_milho_barba.mp4", "sha256": "61eca1b09e478e91b1f468a64ad4d333a1c220bc808437b80387cdae516c2280"},
+  "take_pivo_alto": {"origem": "fundos-omni/take_pivo_alto.mp4", "destino": "cenas/take_pivo_alto.mp4", "sha256": "a3aeb7b368e4ccb4a353fbfc59ca2e6845b62463671e3680d9408dce03fc0224"},
+  "take_soja_chuva_folhas": {"origem": "fundos-omni/take_soja_chuva_folhas.mp4", "destino": "cenas/take_soja_chuva_folhas.mp4", "sha256": "b3250a355aaa383fa9258bb56df1c9da37b3b0de9605cbfaf214d1a2837f564a"},
+  "take_soja_colheita_sol": {"origem": "fundos-omni/take_soja_colheita_sol.mp4", "destino": "cenas/take_soja_colheita_sol.mp4", "sha256": "06af8abe6e0091accf45f485f2319a7e25e02bec87ca7d36da3ecfaa75f240e4"},
+  "take_soja_vagens_contraluz": {"origem": "fundos-omni/take_soja_vagens_contraluz.mp4", "destino": "cenas/take_soja_vagens_contraluz.mp4", "sha256": "dd3486191c5600c64c57386733232662385d2dc1c371170302ea6d4eac90c39a"},
+  "take_temporal_lavoura": {"origem": "fundos-omni/take_temporal_lavoura.mp4", "destino": "cenas/take_temporal_lavoura.mp4", "sha256": "d6c0dc7551df2f7f81b34ae47679298fe76681ad193fbab43284621ffeed0541"},
   "cena09_plantio_soja": {
     "origem": "pulso-brasil-2026-11-04/video/public/cenas/cena09_plantio_soja.mp4",
     "destino": "cenas/cena09_plantio_soja.mp4",

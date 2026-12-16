@@ -96,7 +96,7 @@ PY
 cd "$video"
 "$python" "$raiz/assets/integridade.py" verificar "$public"
 "$remotion" render src/index.ts PulsoBrasil "$trabalho/bruto.mp4" --props="$trabalho/props.json" \
-  --public-dir="$public" --codec=h264 --audio-codec=aac --crf=23 --concurrency="${PULSO_CONCORRENCIA:-4}" ${navegador[@]+"${navegador[@]}"}
+  --public-dir="$public" --codec=h264 --audio-codec=aac --crf=26 --concurrency="${PULSO_CONCORRENCIA:-4}" ${navegador[@]+"${navegador[@]}"}
 ffmpeg -v error -i "$trabalho/bruto.mp4" -c copy -movflags +faststart "$out/pulso-brasil.mp4"
 "$remotion" still src/index.ts PulsoBrasil "$out/capa.jpg" --frame=15 --props="$trabalho/props-capa.json" \
   --public-dir="$public" --image-format=jpeg --jpeg-quality=90 ${navegador[@]+"${navegador[@]}"}
