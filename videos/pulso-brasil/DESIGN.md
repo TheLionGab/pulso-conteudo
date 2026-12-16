@@ -31,8 +31,11 @@ dono, os vídeos estão em `~/Movies/Pulso News - Mesmo Estilo/` (★ no nome = 
 
 - 1080×1920, 30 fps, 60–90 s (alvo ~75 s; dono, 03/12/2026; `gates/g_forma.py` e `episodio.py`), voz oficial (`config/voz.json`), trilha do acervo.
 - Paleta e fonte de `video/src/lib.tsx` (`C`, `FONT` Inter): fundo `#05070A`, cards `#0F1419`,
-  texto branco, âmbar `#F59E0B` para destaque, verde `#10B981`/`#34D399` para alta, vermelho
-  `#EF4444` para queda. Nenhuma cor fora de `C`.
+  texto branco, âmbar `#F59E0B` na palavra dita. Dos vídeos aprovados (dono, 16/12/2026): ouro `#FBBF24` (chamada e
+  destaque), azul `#60A5FA` (gráfico e mapa) e laranja `#F97316` (clima e risco).
+- **Cor de número diz direção:** verde `#34D399` só para alta, vermelho `#EF4444` só para queda, cinza `#94A3B8` para preço
+  igual ou de comparação, e neutro `#E2E8F0` (`C.neutro`) para número sem direção, que é o padrão. Fora de número, verde só
+  na marca (logo, "NEWS", botão do fecho e barra de progresso). Nenhuma cor fora de `C`, menos o desenho do logo.
 - Cabeçalho "PULSO NEWS" com data e tema (`chrome.tsx`), barra de progresso, fecho `fecho_app`.
 - Filmagem ao fundo: real de MT ou take gerado por IA, desde que pareça filmagem real (dono, 16/12/2026): lavoura, bicho,
   máquina e luz como os daqui, sem deformação, letreiro inventado ou cara de desenho. Escurecida só onde há texto; o resto
