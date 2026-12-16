@@ -302,7 +302,9 @@ class Takes(unittest.TestCase):
                        "Chuva tarda e preocupa produtores", "Chuva não veio", "Chuva não dá sinais de volta em MT",
                        "Previsão não indica chuva até o fim do mês", "Chuva escassa preocupa produtor de milho",
                        "Chuvas irregulares atrasam plantio", "Chuvas abaixo da média preocupam produtores",
-                       "Chuva deve passar de 100 mm em MT", "Quando a chuva volta a Mato Grosso?", "Produtor à espera de chuva forte"):
+                       "Chuva deve passar de 100 mm em MT", "Quando a chuva volta a Mato Grosso?", "Produtor à espera de chuva forte",
+                       "Mato Grosso registra 0 mm de chuva em outubro", "Mato Grosso tem 5 mm de chuva em 30 dias",
+                       "Alagoas registra calor de 38 graus"):
             self.assertFalse(giro.de_chuva(titulo), titulo)
 
     def test_solo_rachado_so_com_seca_e_mais_nada_de_chuva(self):
@@ -318,13 +320,13 @@ class Takes(unittest.TestCase):
         self.assertGreaterEqual(len(set(giro.NEUTROS) - set(cultura)), 1 + 2 * 4 + 2 + 1)
 
     def test_soja_na_estiagem_nao_mostra_chuva(self):
-        noticia = ("Canal Rural", "Estiagem reduz 12% da safra de soja em Mato Grosso",
-                   "Estiagem reduz 12% da safra de soja em Mato Grosso. O levantamento da soja saiu nesta segunda-feira.")
         self.assertLessEqual(giro.DE_CHUVA, {t for takes in giro.CLIPES.values() for t in takes})
         self.assertTrue(giro.DE_CHUVA & set(giro.CLIPES["soja"]))
-        e, por_tema = self.clipes([noticia, *NOTICIAS[1:]])
-        self.assertIn("soja", por_tema)
-        self.assertFalse(giro.DE_CHUVA & {t for c in e["cenas"] for t in self.takes(c)})
+        for titulo in ("Estiagem reduz 12% da safra de soja em Mato Grosso", "Déficit hídrico reduz 12% da safra de soja em Mato Grosso"):
+            noticia = ("Canal Rural", titulo, f"{titulo}. O levantamento da soja saiu nesta segunda-feira.")
+            e, por_tema = self.clipes([noticia, *NOTICIAS[1:]])
+            self.assertIn("soja", por_tema)
+            self.assertFalse(giro.DE_CHUVA & {t for c in e["cenas"] for t in self.takes(c)}, titulo)
 
 
 class ChaveDoGemini(unittest.TestCase):
