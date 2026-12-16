@@ -34,8 +34,9 @@ dono, os vídeos estão em `~/Movies/Pulso News - Mesmo Estilo/` (★ no nome = 
   texto branco, âmbar `#F59E0B` para destaque, verde `#10B981`/`#34D399` para alta, vermelho
   `#EF4444` para queda. Nenhuma cor fora de `C`.
 - Cabeçalho "PULSO NEWS" com data e tema (`chrome.tsx`), barra de progresso, fecho `fecho_app`.
-- Filmagem real de MT ao fundo, escurecida só onde há texto (topo e legenda); o meio deixa a imagem aparecer
-  (dono, 16/12/2026). Nunca ilustração genérica nem banco de imagem óbvio.
+- Filmagem ao fundo: real de MT ou take gerado por IA, desde que pareça filmagem real (dono, 16/12/2026): lavoura, bicho,
+  máquina e luz como os daqui, sem deformação, letreiro inventado ou cara de desenho. Escurecida só onde há texto; o resto
+  do quadro deixa a imagem aparecer. Nunca ilustração genérica nem banco de imagem óbvio.
 - **Fundo dinâmico** (dono, 16/12/2026): cena longa troca de take no meio, com fusão de 0,5 s, e cada take fica ao menos
   3,5 s (`clipes_extra`, até 2). Os takes são do tema da notícia e nenhum se repete no episódio. O texto não se move na troca.
 - Conteúdo da cena centrado na altura útil, número grande de até 240 px conforme o tamanho (dono, 16/12/2026).
