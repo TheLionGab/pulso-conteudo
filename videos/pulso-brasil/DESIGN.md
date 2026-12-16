@@ -57,7 +57,8 @@ dono, os vídeos estão em `~/Movies/Pulso News - Mesmo Estilo/` (★ no nome = 
    1.000 sacas"), e não há cena de dica genérica ("confira o câmbio do dia"): o produtor já sabe
    conferir; o que ele não sabe é quanto mexe. Fora de preço (clima, aviso), a cena de ação
    (conferir a previsão do município) vem até a 3ª cena. Pedido do dono, 02/12/2026.
-5. **Um número por tela.** Número principal grande (≥ 150 px), no máximo 2 cards por cena.
+5. **Um número por tela.** Número principal grande (≥ 150 px), no máximo 2 cards por cena. Vale também no detalhe do giro:
+   número dito na fala do detalhe aparece grande no card, com a escala no rótulo (dono, 16/12/2026).
 6. **Legenda não cobre card.** A legenda falada fica na faixa própria (`REELS.baseLegenda`);
    card nenhum invade essa faixa.
 7. **Troca de cena sem mistura.** Corte seco, ou o texto da cena anterior sai antes do da próxima
@@ -89,7 +90,7 @@ que já existem; as regras 2, 3 e 5 a 10 continuam valendo, e a 1 e a 4 dão lug
   **A abertura é o fato da 1ª notícia** (dono, 16/12/2026, "evitar repetição"): depois dela vem direto o detalhe, que diz
   o portal e não repete o número nem o fato. Só a reserva por regra, cuja abertura não conta o fato, mantém as duas cenas.
 - **Duas cenas por notícia** (2ª em diante): o fato, com o portal dito na fala, e o detalhe. Chamada "TEMA · 1 DE 3".
-  Número grande na tela quando a notícia tem um com até 9 caracteres; senão, um card.
+  Número grande na tela, no fato e no detalhe, quando a fala traz um com até 9 caracteres; senão, um card de texto.
 - **Tela e fala juntas** (dono, 16/12/2026): título e card resumem o que a fala daquela cena diz. Card com alvo de
   6 palavras e teto de 8. Milhão e bilhão sempre com a unidade ("de toneladas", "de hectares") ou em R$/US$.
 - **Preço em MT** (`cards`): dois preços do IMEA com a variação do dia, só de pregão que ainda não foi ao ar.
