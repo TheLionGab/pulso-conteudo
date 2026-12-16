@@ -157,8 +157,21 @@ class Escrever(unittest.TestCase):
                             ("Resto deve chegar ao porto", False), ("Resto já chegou ao porto", True), ("Adubo na semana", True)):
             self.assertEqual(not giro.certeza_diferente(tela, fala), passa, tela)
         self.assertFalse(giro.certeza_diferente("6,506 MILHÕES DE T AGENDADAS", "O Brasil agendou 6,506 milhões de toneladas."))
-        for fato in ("Juro baixo estimula o plantio", "Projeto de lei muda o crédito"):
+        for fato in ("Juro baixo estimula o plantio", "Projeto de lei muda o crédito", "Na agenda de 2026, o crédito soma R$ 5 bi",
+                     "A agenda do governo", "Agenda da semana tem leilão"):
             self.assertIsNone(giro.INCERTO.search(fato), fato)
+        self.assertTrue(giro.INCERTO.search("Brasil agenda embarque de 6 milhões de toneladas"))
+
+    def test_certeza_de_outra_ideia_na_mesma_frase_nao_conta(self):
+        mista = "A venda da soja chega a 99,5%, e a colheita pode acelerar."
+        for tela, fala, passa in (("Soja vendida: 99,5%", mista, True), ("Venda da soja pode chegar a 99,5%", mista, False),
+                                  ("Colheita pode acelerar", mista, True),
+                                  ("Preço da soja sobe", "O preço da soja sobe e deve continuar subindo.", True),
+                                  ("Preço da soja em Santos sobe", "O preço da soja em Santos e Paranaguá deve subir.", False),
+                                  ("Milho cai 5%", "A previsão é que a soja suba, e o milho caia 5%.", False),
+                                  ("Soja sobe 5%", "A soja sobe 5%, segundo a previsão do Imea.", False),
+                                  ("Soja sobe 5% na previsão", "A soja sobe 5%, segundo a previsão do Imea.", True)):
+            self.assertEqual(not giro.certeza_diferente(tela, fala), passa, (tela, fala))
 
     def test_previsao_que_vira_fato_na_manchete_volta(self):
         ruim = resposta(self.lista)

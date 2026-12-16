@@ -333,7 +333,12 @@ def orcamento(pares):
 # "Estimula" e "projeto" não são previsão.
 INCERTO = re.compile(r"(?<!\w)(?:pod(?:e|em|er[aá]|er[aã]o|eriam?)|dev(?:e|em|er[aá]|er[aã]o|eriam?)|possibilidade|expectativa|"
                      r"estim(?:a|am|ou|aram|ad[oa]s?|ativas?)|projet(?:a|am|ou|aram|ad[oa]s?)|proje(?:ção|ções|cao|coes)|"
-                     r"previs[aã]o|previsões|previst[oa]s?|prev[eê]|preveem|agend(?:a|am|ou|aram|ad[oa]s?)|esperad[oa]s?|espera-se|tendem?)(?!\w)", re.I)
+                     r"previs[aã]o|previsões|previst[oa]s?|prev[eê]|preveem|agend(?:am|ou|aram|ad[oa]s?)|esperad[oa]s?|espera-se|tendem?|"
+                     # "a agenda do governo" é substantivo; "Brasil agenda embarque" é previsão
+                     r"(?<!\ba )(?<!\bna )(?<!\bda )(?<!\buma )(?<!\bsua )(?<!\bpela )agenda(?! d[aeo]s? ))(?!\w)", re.I)
+# Onde a frase passa a dizer outra coisa: ", e a colheita pode acelerar", "sobe e deve continuar".
+# "Santos e Paranaguá devem" não corta.
+OUTRA_IDEIA = re.compile(rf",\s+(?=(?:e|mas|porém|enquanto)\s)|\s+(?=(?:mas|porém|enquanto)\s)|\s+(?=e\s+(?:{INCERTO.pattern}))", re.I)
 
 
 def ainda_nao_aconteceu(numero, item):
@@ -351,12 +356,15 @@ def raizes(texto):
 
 def certeza_diferente(tela, fala):
     """A frase da fala que conta o mesmo que o texto da tela, se uma é previsão e a outra é fato; senão, vazio.
-    Mesmo número ou 2 palavras em comum: é a mesma ideia ("Santos recebe a maior parte", "Santos deve receber a maior parte")."""
+    Mesmo número ou 2 palavras em comum: é a mesma ideia ("Santos recebe a maior parte", "Santos deve receber a maior parte").
+    O que a frase diz depois dessa ideia não muda a certeza dela ("a venda chega a 99,5%, e a colheita pode acelerar")."""
     def comum(frase):
         return 2 * len(numeros(tela) & numeros(frase)) + len(raizes(tela) & raizes(frase))
 
     frase = max(re.split(r"(?<=[.!?;])\s+", fala), key=comum)
-    return frase if comum(frase) >= 2 and bool(INCERTO.search(tela)) != bool(INCERTO.search(frase)) else ""
+    partes = OUTRA_IDEIA.split(frase)
+    ate_a_ideia = " ".join(partes[:partes.index(max(partes, key=comum)) + 1])
+    return frase if comum(frase) >= 2 and bool(INCERTO.search(tela)) != bool(INCERTO.search(ate_a_ideia)) else ""
 
 
 # "chega a 85,3 milhões": de quê? Dinheiro (R$, US$) e "milhões de <unidade>" passam.
