@@ -285,6 +285,7 @@ class Takes(unittest.TestCase):
 
     def test_clima_de_seca_nao_mostra_chuva(self):
         for titulo, tema in (("Estiagem em Mato Grosso atrasa 12% do plantio", "seca"),
+                             ("Estiagem em Mato Grosso atinge 12% da área sem previsão de chuva", "seca"),
                              ("Chuva em Mato Grosso passa de 100 mm na semana", "clima")):
             noticia = ("Canal Rural", titulo, f"{titulo}. O boletim do tempo saiu nesta segunda-feira para todo o Estado.")
             _, por_tema = self.clipes([*NOTICIAS[:2], noticia])
@@ -293,8 +294,24 @@ class Takes(unittest.TestCase):
     def test_chuva_que_encerra_a_seca_mostra_chuva(self):
         for titulo, seca in (("Chuva põe fim à seca em Mato Grosso", False), ("Chuva volta após estiagem", False),
                              ("Tempo seco segue em Mato Grosso", True), ("Falta de chuva atrasa o plantio", True),
-                             ("Frente fria chega ao Estado", False)):
+                             ("Frente fria chega ao Estado", False),
+                             ("Estiagem segue em MT sem previsão de retorno da chuva", True),
+                             ("Estiagem continua e não há previsão de chuva", True),
+                             ("Sem previsão de chuva, produtor de MT adia plantio", True),
+                             ("Chuva não volta a Mato Grosso nesta semana", True), ("Chuva não deve voltar antes de janeiro", True),
+                             ("Chuva deve encerrar a estiagem em janeiro", True), ("Atraso das chuvas preocupa produtor", True),
+                             ("Chuvas retornam e aliviam seca", False), ("Chuva não atrapalha a colheita", False),
+                             ("Chuva passa de 100 mm na semana", False)):
             self.assertIs(giro.de_seca(titulo), seca, titulo)
+
+    def test_soja_na_estiagem_nao_mostra_chuva(self):
+        noticia = ("Canal Rural", "Estiagem reduz 12% da safra de soja em Mato Grosso",
+                   "Estiagem reduz 12% da safra de soja em Mato Grosso. O levantamento da soja saiu nesta segunda-feira.")
+        self.assertLessEqual(giro.DE_CHUVA, {t for takes in giro.CLIPES.values() for t in takes})
+        self.assertTrue(giro.DE_CHUVA & set(giro.CLIPES["soja"]))
+        e, por_tema = self.clipes([noticia, *NOTICIAS[1:]])
+        self.assertIn("soja", por_tema)
+        self.assertFalse(giro.DE_CHUVA & {t for c in e["cenas"] for t in self.takes(c)})
 
 
 class ChaveDoGemini(unittest.TestCase):

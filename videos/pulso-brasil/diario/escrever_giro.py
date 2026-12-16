@@ -60,13 +60,20 @@ CLIPES = {
               "take_lavoura_fileiras_verdes", "take_soja_colheita_sol"],
     "mercado": ["porto02_navio", "cena05_porto", "porto03_barcaca", "cena_porto_navio", "cena_rio_barcaca"],
 }
-SECA = re.compile(r"\b(?:sec[ao]s?|estiagem|veranicos?|(?:falta|escassez) de chuvas?|sem chuvas?)\b", re.I)
+DE_CHUVA = {"chuva01_lavoura", "chuva02_nuvens", "chuva03_gotas", "cena_ceu_tempestade", "cena14_chuva_lavoura",
+            "take_chuva_estrada", "take_temporal_lavoura", "take_soja_chuva_folhas"}
+SECA = re.compile(r"\b(?:sec[ao]s?|estiagem|estiagens|veranicos?|(?:falta|escassez|atraso) d[ae]s? chuvas?|sem chuvas?)\b", re.I)
+VOLTA = r"(?:volt|retorn|cheg|v[eê]m\b|cai|caem|aparec)"
+SEM_CHUVA = re.compile(rf"\b(?:sem|não há|nem|nenhum[ao]?)\s+(?:previs(?:ão|ões)|sina(?:l|is)|perspectivas?|expectativas?|chances?)\b[^.,;]*\bchuvas?\b"
+                       rf"|\bchuvas?\s+(?:ainda\s+|também\s+)?(?:não|nem|nunca)\s+(?:d[aeá]\w*\s+)?{VOLTA}", re.I)
+CHUVA_VOLTOU = re.compile(r"\bchuvas?\s+(?:volt(?:a|am|ou|aram)|retorn(?:a|am|ou|aram)|cheg(?:a|am|ou|aram)|p(?:õe|õem|ôs) fim|"
+                          r"encerr(?:a|am|ou|aram)|interromp(?:e|em|eu|eram)|alivi(?:a|am|ou|aram))\b", re.I)
 
 
 def de_seca(titulo):
-    """Título que fala de seca e não da chuva que volta ("Chuva põe fim à seca" usa take de chuva)."""
-    resto, achados = SECA.subn("", titulo)
-    return bool(achados) and not re.search(r"\bchuvas?\b", resto, re.I)
+    """Título que fala de seca ou da chuva que não vem. Só a chuva que já voltou muda isso ("Chuva põe fim à seca"); na dúvida,
+    é seca: take de chuva em notícia de estiagem é erro que o produtor vê na hora."""
+    return bool(SEM_CHUVA.search(titulo)) or bool(SECA.search(titulo)) and not CHUVA_VOLTOU.search(titulo)
 
 
 NEUTROS = ["silos02_armazem", "cena_silos_metalicos", "cena03_silos", "cena_armazem_graos", "campo02_trator",
@@ -541,21 +548,25 @@ def montar(pasta, dia, historico, giro, lista, pares):
     nomes = [NOME_TEMA[t] for t in temas]
     culturas = {c for c in ("soja", "milho", "boi") if c in temas}
     takes = ["seca" if i["tema"] == "clima" and de_seca(i["titulo"]) else i["tema"] for _, i in itens]
+    secos = {i["tema"] for _, i in itens if de_seca(i["titulo"])}  # "Estiagem reduz safra de soja": soja, mas sem take de chuva
     proibidos = {c for c, cultura in ler(ROOT / "config/clipes.json")["cultura"].items() if cultura not in culturas}
     usados = set()
+
+    def livre(nome, tema):
+        return nome not in usados and nome not in proibidos and not (tema in secos and nome in DE_CHUVA)
 
     def clipe(tema):
         opcoes = CLIPES.get(tema, [])
         giro_do_dia = data.toordinal() % len(opcoes) if opcoes else 0  # o mesmo tema não abre sempre com o mesmo take
         for nome in opcoes[giro_do_dia:] + opcoes[:giro_do_dia] + NEUTROS:
-            if nome not in usados and nome not in proibidos:
+            if livre(nome, tema):
                 usados.add(nome)
                 return nome
         raise ValueError("acervo sem take livre")
 
     def extras(tema, quantos, neutros):
         """Takes que sobraram, do mesmo tema, para a cena longa trocar de fundo no meio."""
-        livres = [n for n in CLIPES.get(tema, []) + neutros if n not in usados and n not in proibidos]
+        livres = [n for n in CLIPES.get(tema, []) + neutros if livre(n, tema)]
         livres = list(dict.fromkeys(livres))[:quantos]
         usados.update(livres)
         return livres
