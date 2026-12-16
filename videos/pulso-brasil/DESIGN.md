@@ -76,7 +76,7 @@ dono, os vídeos estão em `~/Movies/Pulso News - Mesmo Estilo/` (★ no nome = 
 
 Formato diário desde 15/12/2026 (dono: "passar informações com as notícias mais relevantes do dia e não falar a mesma
 coisa todos os dias"). `formato: "giro"` no episódio; `validar_giro` e `conferir_giro` em `episodio.py`. Só usa as cenas
-que já existem; as regras 2, 3 e 5 a 10 continuam valendo, e a 1 e a 4 dão lugar a estas:
+que já existem; as regras 3 e 5 a 10 continuam valendo, e a 1, a 2 e a 4 dão lugar a estas (cada notícia tem o seu número):
 
 - **3 ou 4 notícias, uma por tema** (soja, milho, boi, algodão, insumo, frete, crédito, clima, câmbio, safra, mercado),
   de até 2 dias, escolhidas pelo que mexe no bolso do produtor de MT. São 4 quando o dia tem 4 temas. A mesma notícia
