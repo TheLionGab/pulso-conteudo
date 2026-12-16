@@ -150,6 +150,23 @@ class Escrever(unittest.TestCase):
             ruim["noticias"][1]["numero2"] = numero2
             self.assertIn(motivo, " | ".join(giro.problemas_de_forma(ruim, self.lista, [])), numero2)
 
+    def test_tela_e_fala_com_o_mesmo_grau_de_certeza(self):
+        fala = "Santos deve receber a maior parte: 1,676 milhão de toneladas. O resto já chegou ao porto."
+        for tela, passa in (("Santos recebe a maior parte", False), ("Santos deve receber a maior parte", True),
+                            ("1,676 MILHÃO DE T EM SANTOS", False), ("1,676 MILHÃO DE T PREVISTO", True),
+                            ("Resto deve chegar ao porto", False), ("Resto já chegou ao porto", True), ("Adubo na semana", True)):
+            self.assertEqual(not giro.certeza_diferente(tela, fala), passa, tela)
+        self.assertFalse(giro.certeza_diferente("6,506 MILHÕES DE T AGENDADAS", "O Brasil agendou 6,506 milhões de toneladas."))
+        for fato in ("Juro baixo estimula o plantio", "Projeto de lei muda o crédito"):
+            self.assertIsNone(giro.INCERTO.search(fato), fato)
+
+    def test_previsao_que_vira_fato_na_manchete_volta(self):
+        ruim = resposta(self.lista)
+        ruim["noticias"][2].update(fala2="A China deve comprar mais de metade desse volume.", titulo2="China compra mais de metade",
+                                   apoio2="China deve comprar mais de metade")
+        certezas = [e for e in giro.problemas_de_forma(ruim, self.lista, []) if "grau de certeza" in e]
+        self.assertEqual([e.split(":")[0] for e in certezas], ["notícia 3 titulo2"])
+
     def test_reserva_por_regra_leva_o_numero_do_detalhe(self):
         pronto = giro.giro_por_regra(self.lista, set(), 3)
         credito = next(n for n in pronto["noticias"] if n["_tema"] == "credito")
