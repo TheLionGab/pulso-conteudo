@@ -56,7 +56,7 @@ Gemini, a reserva monta com as frases dos portais, citados; sem 3 temas bons no 
 `diario/escrever_episodio.py` (episódio de preço). `roteiro-origem.txt` diz quem escreveu, e o workflow abre issue
 quando não foi o Gemini. As instruções de redação são o `PROMPT` do script.
 O diário local do Mac (`agendado.sh`, 13:30) foi excluído em 01/12/2026; o diário roda só no workflow.
-Visual: `DESIGN.md` nesta pasta.
+Visual: `DESIGN.md` nesta pasta, com os vídeos aprovados em `referencia/aprovados.jpg`.
 `exemplos/2026-11-24-dolar-soja/` é o episódio-exemplo (forma e prova do workflow).
 
 Verificação offline: `python3 -m unittest discover -s testes -v`.

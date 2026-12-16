@@ -5,6 +5,28 @@ Vale para qualquer agente (Claude, Codex, Cursor): **implemente o que está aqui
 estilo**. Mudança visual que não esteja nesta página precisa de pedido do dono e entra aqui antes
 do código.
 
+## Referência visual obrigatória
+
+Pedido do dono, 16/12/2026: usar esta referência de design **sempre**. Antes de criar ou mudar qualquer visual, abra
+[`referencia/aprovados.jpg`](referencia/aprovados.jpg): uma linha por vídeo aprovado, cinco quadros de cada. No Mac do
+dono, os vídeos estão em `~/Movies/Pulso News - Mesmo Estilo/` (★ no nome = aprovado pelo dono; só o dono dá a estrela).
+
+| Linha | Vídeo | O que aproveitar |
+|---|---|---|
+| 1 | 30/11 · Rondonópolis x Sorriso | dois preços, depois a curva e as barras; cada tela responde uma pergunta |
+| 2 | 30/10 · Boi e milho | CAIU e SUBIU com seta: entende-se sem som |
+| 3 | 29/10 · Dólar sobe, milho cai | a linha se desenha e termina no valor de hoje |
+| 4 | 28/10 · El Niño e chuvas | a comparação com o recorde dá tamanho ao número |
+
+- **O estilo em comum:** fundo escuro com filmagem do campo; título branco curto em negrito, à esquerda; um dado em
+  destaque por tela; card escuro com borda fina e cantos arredondados; legenda falada com a palavra do momento em âmbar;
+  fonte do dado na tela; barra de progresso segmentada.
+- **Mostrar antes de escrever:** com série ou comparação com fonte, prefira linha, barras, mapa ou seta a mais um card de
+  texto. Use as cenas que já existem (`serie_linha`, `barras`, `mapa_regioes`, `cards`); sem dado com fonte, não há gráfico.
+- **A referência mostra o estilo, não o texto.** Nome antigo ("Pulso Brasil"), "baixe grátis" no fecho, duração e
+  números daqueles vídeos não voltam. Se a referência e as regras abaixo discordarem, valem as regras abaixo.
+- **Fora do estilo:** fundo claro, letra com serifa, peça de anúncio e edição reprovada.
+
 ## O que não muda
 
 - 1080×1920, 30 fps, 60–90 s (alvo ~75 s; dono, 03/12/2026; `gates/g_forma.py` e `episodio.py`), voz oficial (`config/voz.json`), trilha do acervo.
@@ -75,5 +97,6 @@ que já existem; as regras 2, 3 e 5 a 10 continuam valendo, e a 1 e a 4 dão lug
 
 - Render do exemplo (`exemplos/2026-11-24-dolar-soja`) ou do dia, gates G1–G4 verdes.
 - Folha de quadros, 1 a cada 3 s (`ffmpeg -i out.mp4 -vf "fps=1/3,scale=-1:480,tile=6x3"
-  -frames:v 1 folha.png`), conferida contra as 10 regras acima, anexada na PR.
+  -frames:v 1 folha.png`), conferida contra as 10 regras acima e lado a lado com
+  `referencia/aprovados.jpg`, anexada na PR.
 - Sem folha conferida, a mudança visual não é mesclada.
