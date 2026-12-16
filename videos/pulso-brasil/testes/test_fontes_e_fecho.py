@@ -88,7 +88,7 @@ class Escala(unittest.TestCase):
 
     def test_bilhao_que_vira_milhao_na_tela_ou_na_fala(self):
         e = copy.deepcopy(self.e)
-        next(c for c in e["cenas"] if c.get("numero") == "R$ 27,6")["rotulo"] = "MILHÕES CONTRATADOS NA SAFRA"
+        next(i for c in e["cenas"] for i in c.get("itens", []) if i.get("numero") == "R$ 27,6")["rotulo"] = "MILHÕES CONTRATADOS NA SAFRA"
         self.assertIn("27,6 MILHÕES", self.erros(e))
         e = copy.deepcopy(self.e)
         trecho = next(t for t in e["roteiro"] if t[0] == "n2_detalhe")
@@ -160,6 +160,7 @@ class RespostaForaDoEsquema(unittest.TestCase):
         longo["gancho_fala"] = "99,5% da soja de Mato Grosso já foi vendida pelos produtores do Estado neste ano."
         inventado["noticias"][0]["fala2"] = ("Segundo o Globo Rural, o ritmo de vendas deve chegar a 99,9% até o fim deste mês"
                                              " em quase todo o Estado.")
+        inventado["noticias"][0].update(numero2="99,9%", rotulo2="DEVE SER VENDIDO NO MÊS")
         api = Gemini(longo, inventado, copy.deepcopy(self.boa))
         self.assertEqual(escrever(self.pasta, self.historico, api), "gemini")
         self.assertNotIn("mais antigas", api.prompts[1])

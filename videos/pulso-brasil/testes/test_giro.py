@@ -61,19 +61,19 @@ def resposta(lista):
     ident = {i["tema"]: i["id"] for i in lista}
     textos = [
         dict(id=ident["soja"], titulo1="Quase toda a soja já tem dono", titulo2="Vendas passam do ciclo anterior",
-             numero="99,5%", rotulo="DA SAFRA 2025/26 VENDIDA", apoio1="Produtores de MT venderam 99,54% da safra",
+             numero="99,5%", rotulo="DA SAFRA 2025/26 VENDIDA", numero2="", rotulo2="", apoio1="Produtores de MT venderam 99,54% da safra",
              apoio2="Ritmo passa do ciclo anterior",
              fala1="Os produtores de Mato Grosso já venderam 99,5% da colheita de soja do ciclo 2025/26, segundo o Globo Rural.",
              fala2="Segundo o Globo Rural, o ritmo de vendas passa do registrado no mesmo período do ciclo anterior em quase todo o Estado, de acordo com o Imea.",
              trecho="Produtores de MT vendem 99,5% da colheita de soja"),
         dict(id=ident["credito"], titulo1="Crédito a juros livres cai", titulo2="Juro alto segura a contratação",
-             numero="R$ 27,6", rotulo="BILHÕES CONTRATADOS NA SAFRA", apoio1="Queda passa de 50% para médios e grandes",
+             numero="50%", rotulo="MENOS CRÉDITO CONTRATADO", numero2="R$ 27,6", rotulo2="BILHÕES CONTRATADOS", apoio1="Queda passa de 50% para médios e grandes",
              apoio2="Dívidas em renegociação também pesam",
              fala1="O crédito rural com juros livres para médios e grandes produtores caiu mais de 50%, conforme o Canal Rural.",
              fala2="Foram contratados R$ 27,6 bilhões de julho a novembro, com juros elevados e renegociação de dívidas dos médios e grandes produtores.",
              trecho="Crédito rural a juros livres cai mais de 50%"),
         dict(id=ident["boi"], titulo1="Carne de MT segue para fora", titulo2="China leva mais de metade", numero="",
-             rotulo="", apoio1="Frigoríficos embarcaram 70 mil toneladas em novembro",
+             rotulo="", numero2="", rotulo2="", apoio1="Frigoríficos embarcaram 70 mil toneladas em novembro",
              apoio2="China comprou mais de metade",
              fala1="Os frigoríficos de Mato Grosso embarcaram 70 mil toneladas de carne bovina em novembro, informa o Compre Rural.",
              fala2="A China comprou mais de metade desse volume de carne bovina embarcado pelos frigoríficos do Estado no mês de novembro.",
@@ -138,10 +138,28 @@ class Escrever(unittest.TestCase):
         self.assertIn("sem unidade", api.prompts[1])
         self.assertIsNone(giro.SEM_UNIDADE.search("R$ 27,6 bilhões e 85,3 milhões de hectares"))
 
+    def test_detalhe_mostra_o_numero_da_fala_em_grande(self):
+        self.assertEqual(escrever(self.pasta, self.historico, Gemini(resposta(self.lista))), "gemini")
+        telas = {c["id"]: c for c in self.episodio()["cenas"]}
+        self.assertEqual((telas["n2_detalhe"]["itens"][0]["numero"], telas["n2_detalhe"]["itens"][0]["cor"]), ("R$ 27,6", "neutro"))
+        self.assertNotIn("numero", telas["n3_detalhe"]["itens"][0])
+
+    def test_numero2_vazio_fora_da_fala_ou_longo_demais_volta(self):
+        for numero2, motivo in (("", "a fala2 diz 'R$ 27,6 BILHÕES'"), ("50%", "não é dito na fala2"), ("R$ 27,6 bilhões", "passa de 9")):
+            ruim = resposta(self.lista)
+            ruim["noticias"][1]["numero2"] = numero2
+            self.assertIn(motivo, " | ".join(giro.problemas_de_forma(ruim, self.lista, [])), numero2)
+
+    def test_reserva_por_regra_leva_o_numero_do_detalhe(self):
+        pronto = giro.giro_por_regra(self.lista, set(), 3)
+        credito = next(n for n in pronto["noticias"] if n["_tema"] == "credito")
+        self.assertEqual((credito["numero2"], credito["rotulo2"].split(" · ")[0]), ("R$ 27,6", "BILHÕES"))
+
     def test_numero_inventado_volta_para_o_gemini_com_o_motivo(self):
         ruim = resposta(self.lista)
         ruim["noticias"][0]["fala2"] = ("Segundo o Globo Rural, o ritmo de vendas deve chegar a 99,9% até o fim deste mês"
                                         " em quase todo o Estado.")
+        ruim["noticias"][0].update(numero2="99,9%", rotulo2="DEVE SER VENDIDO NO MÊS")
         api = Gemini(ruim, resposta(self.lista))
         self.assertEqual(escrever(self.pasta, self.historico, api), "gemini")
         self.assertEqual(len(api.prompts), 2)

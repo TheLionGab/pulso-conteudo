@@ -37,7 +37,7 @@ API = "https://generativelanguage.googleapis.com/v1beta/models/{}:generateConten
 TENTATIVAS = 9  # cada uma leva uns 12 s; com 6, 1 de 8 rodadas reais caiu na reserva (15/12/2026)
 PRAZO_S = 360  # depois disso a reserva assume: o vídeo precisa estar no app antes do push das 06:00
 FALA_MIN, FALA_MAX, FOLGA = 189, 234, 4  # palavras ditas no vídeo inteiro (episodio.py, validar_duracao, com 9 a 11 cenas)
-NUMERO_MAX = 9  # caracteres que cabem em 182 px na largura da cena
+NUMERO_MAX = 9  # caracteres que cabem em 160 px na largura do card
 DIAS = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")
 
 # Takes do acervo por tema; o config/clipes.json diz a cultura de cada um.
@@ -113,6 +113,8 @@ FORMA
 - `gancho_titulo`: até 8 palavras, com verbo, sem nome de órgão e sem pergunta.
 - `numero`: o número grande da tela, até 9 caracteres ("99,54%", "R$ 3.694"), igual ao da notícia; a escala vai no rótulo
   (numero "R$ 27,6", rotulo "BILHÕES EM CRÉDITO"). Vazio se a notícia não tem número em algarismos.
+- `numero2` e `rotulo2`: o mesmo para o número grande da 2ª tela, que é um número dito na `fala2` e nunca o da 1ª
+  (numero2 "1,676", rotulo2 "MILHÃO DE T EM SANTOS"). Vazios só se a `fala2` não diz nenhum valor (%, R$, mil, milhões).
 - `rotulo`: o que é esse número, até 34 caracteres. Lido sozinho com o número, sem a fala, tem de dizer a verdade: se o que
   caiu foi a contratação de crédito, é "MENOS CRÉDITO CONTRATADO", nunca "DE QUEDA NOS JUROS". O que a notícia diz que
   pode ou deve acontecer leva isso no rótulo: "DA ÁREA PODE SER COLHIDA", "MILHÕES DE T PREVISTAS".
@@ -143,7 +145,7 @@ ROTEIRO
 {roteiro}"""
 
 TEXTO = {"type": "STRING"}
-CAMPOS_NOTICIA = ("id", "titulo1", "titulo2", "numero", "rotulo", "apoio1", "apoio2", "fala1", "fala2", "trecho")
+CAMPOS_NOTICIA = ("id", "titulo1", "titulo2", "numero", "rotulo", "numero2", "rotulo2", "apoio1", "apoio2", "fala1", "fala2", "trecho")
 CAMPOS_GIRO = ("gancho_titulo", "gancho_fala", "push_titulo", "push_corpo")
 ESQUEMA = {"type": "OBJECT", "required": [*CAMPOS_GIRO, "noticias"], "properties": {
     **{c: TEXTO for c in CAMPOS_GIRO},
@@ -226,15 +228,18 @@ def dizivel(frase, maximo):
     return palavras_de(fala) <= maximo and fala.count("*{") <= 2
 
 
+def valores_de_tela(texto):
+    """Cada número do texto como (número, escala) para a tela ("R$ 27,6", "BILHÕES"); ("", "") se não é valor ou não cabe."""
+    for achado in re.finditer(r"((?:R\$|US\$)\s*)?\d+(?:\.\d{3})*(?:,\d+)?%?(?:\s+(milhões|milhão|bilhões|bilhão|mil)\b)?", texto):
+        escala = achado.group(2) or ""
+        numero = achado.group(0)[:len(achado.group(0)) - len(escala)].strip()
+        valor = "%" in numero or "$" in numero or bool(escala)
+        yield (numero, escala.upper()) if valor and len(numero) <= NUMERO_MAX else ("", "")
+
+
 def numero_de_tela(texto):
-    """O 1º valor do texto que cabe na tela e o resto dele para o rótulo ("R$ 27,6", "BILHÕES")."""
-    achado = re.search(r"((?:R\$|US\$)\s*)?\d+(?:\.\d{3})*(?:,\d+)?%?(?:\s+(milhões|milhão|bilhões|bilhão|mil)\b)?", texto)
-    if not achado:
-        return "", ""
-    escala = achado.group(2) or ""
-    numero = achado.group(0)[:len(achado.group(0)) - len(escala)].strip()
-    valor = "%" in numero or "$" in numero or bool(escala)
-    return (numero, escala.upper()) if valor and len(numero) <= NUMERO_MAX else ("", "")
+    """O 1º número do texto, se for valor e couber na tela."""
+    return next(valores_de_tela(texto), ("", ""))
 
 
 def giro_por_regra(lista, bloqueados, quantas):
@@ -256,9 +261,17 @@ def giro_por_regra(lista, bloqueados, quantas):
         numero, escala = numero_de_tela(titulo)
         if numero and ainda_nao_aconteceu(numero, item):  # sem número grande, a notícia também não vira a abertura
             numero = escala = ""
+        # A 2ª tela também abre pelo número, quando uma frase do detalhe traz outro.
+        numero2, escala2, apoio2 = "", "", min(detalhe.strip(" .").split(". "), key=len)
+        for frase in detalhe.strip(" .").split(". "):
+            achado, escala_dele = numero_de_tela(frase)
+            if achado and not numeros(achado) & numeros(titulo) and not ainda_nao_aconteceu(achado, item):
+                numero2, escala2, apoio2 = achado, escala_dele, frase
+                break
         nome = NOME_TEMA[item["tema"]]
         prontas.append({"id": item["id"], "_tema": item["tema"], "_portal": item["portal"], "titulo1": f"{nome.capitalize()}: o que aconteceu",
-                        "titulo2": f"{nome.capitalize()}: o que se sabe", "apoio1": titulo, "apoio2": min(detalhe.strip(" .").split(". "), key=len), "numero": numero,
+                        "titulo2": f"{nome.capitalize()}: o que se sabe", "apoio1": titulo, "apoio2": apoio2, "numero": numero, "numero2": numero2,
+                        "rotulo2": " · ".join(filter(None, (escala2, nome))).upper() if numero2 else "",
                         "rotulo": " · ".join(filter(None, (escala, NOME_TEMA[item["tema"]]))).upper(),
                         "fala1": f"{titulo}, segundo {artigo} {portal_falado(item['portal'])}.", "fala2": detalhe.strip(),
                         "trecho": " ".join(titulo.split()[:20])})
@@ -346,7 +359,7 @@ def problemas_de_forma(giro, lista, pares):
     abre = giro["noticias"][0]
     abre["fala1"] = ""  # a abertura é o fato da 1ª notícia; uma 2ª cena com o mesmo fato repetia o começo
     do_gancho = numeros(giro["gancho_fala"]) | numeros(abre["numero"])
-    for campo in ("fala2", "titulo2", "apoio2"):
+    for campo in ("fala2", "titulo2", "apoio2", "numero2"):
         if do_gancho & numeros(abre[campo]):
             erros.append(f"notícia 1 {campo}: repete o número do gancho; traga outro fato: {abre[campo]!r}")
     for k, n in enumerate(giro["noticias"], 1):
@@ -374,16 +387,27 @@ def problemas_de_forma(giro, lista, pares):
     if len(set(portais)) < portais_possiveis(lista, len(portais)) - 1:  # um portal repetido pode; mais que isso, não
         erros.append(f"noticias: use portais diferentes; vieram {portais}")
     for k, n in enumerate(giro["noticias"], 1):
-        if not re.search(r"\d", n["numero"]):
-            n["numero"] = ""  # "sete" em letra gigante não é número de tela
+        for campo in ("numero", "numero2"):
+            if not re.search(r"\d", n[campo]):
+                n[campo] = ""  # "sete" em letra gigante não é número de tela
         for campo in ("titulo1", "titulo2"):
             limite(f"notícia {k} {campo}", n[campo], palavras=8)
         for campo in ("apoio1", "apoio2"):
             limite(f"notícia {k} {campo}", n[campo], palavras=8)
-        limite(f"notícia {k} rotulo", n["rotulo"] or "-", letras=34)
-        if n["id"] in por_id and n["numero"] and ainda_nao_aconteceu(n["numero"], por_id[n["id"]]) and not INCERTO.search(n["rotulo"]):
-            erros.append(f"notícia {k} rotulo: o portal diz que {n['numero']!r} ainda pode ou deve acontecer e a tela dá como feito:"
-                         f" {n['rotulo']!r}; ponha no rótulo PODE, DEVE, PREVISTO, ESTIMADO ou AGENDADO")
+        for numero, rotulo in (("numero", "rotulo"), ("numero2", "rotulo2")):
+            limite(f"notícia {k} {rotulo}", n[rotulo] or "-", letras=34)
+            if n["id"] in por_id and n[numero] and ainda_nao_aconteceu(n[numero], por_id[n["id"]]) and not INCERTO.search(n[rotulo]):
+                erros.append(f"notícia {k} {rotulo}: o portal diz que {n[numero]!r} ainda pode ou deve acontecer e a tela dá como feito:"
+                             f" {n[rotulo]!r}; ponha no rótulo PODE, DEVE, PREVISTO, ESTIMADO ou AGENDADO")
+        cabem = [f"{valor} {escala}".strip() for valor, escala in valores_de_tela(n["fala2"]) if valor]
+        if cabem and not n["numero2"]:
+            erros.append(f"notícia {k} numero2: vazio, mas a fala2 diz {cabem[0]!r}; ponha o número em numero2 e a escala com a unidade em rotulo2")
+        if n["numero2"] and not n["rotulo2"].strip():
+            erros.append(f"notícia {k} rotulo2: diga o que é {n['numero2']!r}")
+        if not numeros(n["numero2"]) <= numeros(n["fala2"]):
+            erros.append(f"notícia {k} numero2: {n['numero2']!r} não é dito na fala2; use um número da fala2")
+        if len(n["numero2"]) > NUMERO_MAX:
+            erros.append(f"notícia {k} numero2: {n['numero2']!r} passa de {NUMERO_MAX} caracteres; leve a escala para o rotulo2")
         if len(n["numero"]) > NUMERO_MAX:
             if k == 1:
                 erros.append(f"notícia 1 numero: {n['numero']!r} passa de {NUMERO_MAX} caracteres; leve a escala para o rotulo")
@@ -449,7 +473,7 @@ def sem_ponto(texto):
 def numeros_das_falas(noticia, item):
     """Números de valor da notícia que o vídeo usa, cada um com o pedaço do texto que o prova."""
     usados = set()
-    for campo in ("fala1", "fala2", "titulo1", "titulo2", "apoio1", "apoio2", "numero", "rotulo"):
+    for campo in ("fala1", "fala2", "titulo1", "titulo2", "apoio1", "apoio2", "numero", "rotulo", "numero2", "rotulo2"):
         usados |= numeros(noticia[campo])
     for texto in (item["titulo"], item["resumo"]):
         for m in re.finditer(r"\d+(?:\.\d{3})*(?:,\d+)?(?![\d/])", texto):
@@ -525,9 +549,11 @@ def montar(pasta, dia, historico, giro, lista, pares):
             ids = ids[1:]  # a abertura já contou o fato
         else:
             cena(ids[0], falas[0], takes[k - 1], {"fonte": fonte_de(i), "chamada": chamada, **fato})
+        detalhe = ({"numero": n["numero2"], "rotulo": n["rotulo2"], "cor": "neutro"} if n["numero2"]
+                   else {"rotulo": i["portal"].upper(), "cor": "ouro"})
         cena(ids[-1], falas[1], takes[k - 1],
              {"tipo": "cards", "fonte": fonte_de(i), "chamada": chamada, "titulo": sem_ponto(n["titulo2"]),
-              "itens": [{"titulo": sem_ponto(n["apoio2"]), "rotulo": i["portal"].upper(), "cor": "ouro"}]})
+              "itens": [{"titulo": sem_ponto(n["apoio2"]), **detalhe}]})
         noticias.append({"url": i["url"], "titulo": i["titulo"], "portal": i["portal"], "tema": i["tema"],
                          "publicado_em": i["publicado_em"], "cenas": ids + (["intro"] if k == 1 else [])})
         afirmacoes.append({"id": f"n{k}", "snapshot": ARQUIVO, "trecho_literal": " ".join(n["trecho"].split()), "portal": i["portal"]})

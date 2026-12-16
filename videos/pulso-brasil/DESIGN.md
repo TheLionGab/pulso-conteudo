@@ -45,8 +45,8 @@ dono, os vídeos estão em `~/Movies/Pulso News - Mesmo Estilo/` (★ no nome = 
 - **Contraste de 4,5:1 ou mais em todo texto** (dono, 16/12/2026), medido sem contar a sombra e com a filmagem mais clara
   possível atrás. Texto fora de card (chamada, título) fica sobre a placa escura de borda suave (`PLACA`).
 - Conteúdo da cena centrado na altura útil, número grande de até 240 px conforme o tamanho (dono, 16/12/2026).
-- Cena com 2 preços: cada um entra quando a voz diz o valor (dono, 16/12/2026). Queda em vermelho, alta em verde,
-  sem mudança em cinza.
+- Cena com 2 preços: cada um entra quando a voz diz o valor (dono, 16/12/2026). O card do 1º abre a cena só com rótulo e
+  fonte; valor, variação e cor vêm com a fala. Queda em vermelho, alta em verde, sem mudança em cinza.
 
 ## Regras de cada episódio
 
@@ -98,8 +98,6 @@ que já existem; as regras 3 e 5 a 10 continuam valendo, e a 1, a 2 e a 4 dão l
   6 palavras e teto de 8. Milhão e bilhão sempre com a unidade ("de toneladas", "de hectares") ou em R$/US$.
 - **O mesmo grau de certeza na tela e na fala** (dono, 16/12/2026): se a fala diz "deve receber", o título e o card não
   dizem "recebe", e o contrário também não. Vale para título, card e rótulo do número.
-- **Preço entra com a voz** (dono, 16/12/2026): o card do 1º preço abre a cena com rótulo e fonte; o valor, a variação e a
-  cor aparecem quando a fala diz o preço. O 2º card entra inteiro quando é dito.
 - **Preço em MT** (`cards`): dois preços do IMEA com a variação do dia, só de pregão que ainda não foi ao ar.
 - **Nada além da notícia:** número, nome e portal da fala e da tela têm de estar no texto do portal. Sem checklist,
   previsão própria ou conselho de venda. Fonte e dia da notícia no rodapé.

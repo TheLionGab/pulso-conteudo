@@ -239,9 +239,9 @@ def validar_giro(episodio):
             raise ValueError(f"giro: {c['id']}: sem checklist_acao; o giro conta o que aconteceu")
         if len(c.get("itens", [])) > ITENS_MAX:
             raise ValueError(f"giro: {c['id']}: no máximo {ITENS_MAX} itens (DESIGN regra 5)")
-        numero = c.get("numero", "") if c["tipo"] == "gancho_numero" else ""
-        if len(numero) > GIRO_NUMERO:
-            raise ValueError(f"giro: {c['id']}: numero {numero!r} tem mais de {GIRO_NUMERO} caracteres e não cabe na tela")
+        for numero in (parte.get("numero", "") for parte in (c, *c.get("itens", []))):
+            if len(numero) > GIRO_NUMERO:
+                raise ValueError(f"giro: {c['id']}: numero {numero!r} tem mais de {GIRO_NUMERO} caracteres e não cabe na tela")
     abertura = fala(trechos[cenas[0]["id"]]).split()
     if len(abertura) > FALA_ABERTURA:
         raise ValueError(f"giro: abertura com {len(abertura)} palavras faladas; até {FALA_ABERTURA} (DESIGN regra 10)")
@@ -276,10 +276,15 @@ def escalas_faladas(texto):
 
 
 def frases_da_tela(cena):
-    """Textos da cena como aparecem; o número grande vai junto do rótulo, que traz a escala ("R$ 27,6" + "BILHÕES")."""
-    livres = {k: v for k, v in cena.items() if k not in ("id", "tipo", "clipe", "clipes_extra", "chamada", "fonte", "numero", "rotulo")}
-    numero = f"{cena.get('numero', '')} {cena.get('rotulo', '')}".strip()
-    return [*textos(livres), *([numero] if numero else [])]
+    """Textos da cena como aparecem; o número grande, da cena ou do card, vai junto do rótulo, que traz a escala
+    ("R$ 27,6" + "BILHÕES")."""
+    frases = []
+    for parte in (cena, *cena.get("itens", [])):
+        frases += textos({k: v for k, v in parte.items()
+                          if k not in ("id", "tipo", "clipe", "clipes_extra", "chamada", "fonte", "cor", "itens", "numero", "rotulo")})
+        if numero := f"{parte.get('numero', '')} {parte.get('rotulo', '')}".strip():
+            frases.append(numero)
+    return frases
 
 
 # Nome próprio que a fala pode trazer sem estar na notícia: o lugar e o dia.
