@@ -39,6 +39,8 @@ dono, os vídeos estão em `~/Movies/Pulso News - Mesmo Estilo/` (★ no nome = 
   do quadro deixa a imagem aparecer. Nunca ilustração genérica nem banco de imagem óbvio.
 - **Fundo dinâmico** (dono, 16/12/2026): cena longa troca de take no meio, com fusão de 0,5 s, e cada take fica ao menos
   3,5 s (`clipes_extra`, até 2). Os takes são do tema da notícia e nenhum se repete no episódio. O texto não se move na troca.
+- **Contraste de 4,5:1 ou mais em todo texto** (dono, 16/12/2026), medido sem contar a sombra e com a filmagem mais clara
+  possível atrás. Texto fora de card (chamada, título) fica sobre a placa escura de borda suave (`PLACA`).
 - Conteúdo da cena centrado na altura útil, número grande de até 240 px conforme o tamanho (dono, 16/12/2026).
 - Cena com 2 preços: cada um entra quando a voz diz o valor (dono, 16/12/2026). Queda em vermelho, alta em verde,
   sem mudança em cinza.
@@ -60,7 +62,8 @@ dono, os vídeos estão em `~/Movies/Pulso News - Mesmo Estilo/` (★ no nome = 
    card nenhum invade essa faixa.
 7. **Troca de cena sem mistura.** Corte seco, ou o texto da cena anterior sai antes do da próxima
    entrar: nunca dois conjuntos de números visíveis ao mesmo tempo.
-8. **Fonte e data numa linha**, no rodapé do card, em `C.muted`. Aviso legal só o necessário.
+8. **Fonte e data numa linha, dentro do card**, no rodapé, em `C.muted`; nunca solta sobre a filmagem (dono, 16/12/2026).
+   Com 2 preços, cada card leva a sua. Aviso legal só o necessário.
 9. **Fecho curto, para quem já assina:** "A cotação da sua praça está na aba Cotações. Amanhã cedo tem mais." e a marca.
    Sem anúncio do Pro em lugar nenhum do vídeo: a prévia grátis para em 20 s, então só assinante chega ao fim (dono,
    15/12/2026). Os textos são as constantes `FECHO*` e `SELO` de `diario/escrever_episodio.py`.
