@@ -67,6 +67,8 @@ const Titulo: React.FC<{ chamada: string; titulo: string; cor: string; primeira?
 /** Tamanho que cabe na largura do card: 240 px até 6 caracteres, 160 com 9 (o teto do giro). */
 const noCard = (numero: string) => Math.min(240, Math.floor(1440 / numero.length));
 
+const MOEDA = /^R\$/;
+
 type ConteudoProps = { dados: Cena; t: number; inicio: number; cta: string; palavras: Palavra[] };
 
 /** Quando a voz diz o valor do card; sem achar, o card entra com a cena. */
@@ -164,11 +166,14 @@ const Conteudo: React.FC<ConteudoProps> = ({ dados, t, inicio, cta, palavras }) 
         <Titulo {...dados} cor={C.ouro} />
         {dados.itens.map((item, i) => {
           const cor = cores[item.cor ?? 'neutro'];
-          // 2 preços: cada um aparece quando a voz diz. O 1º card já abre a cena, só com o rótulo e a fonte.
+          // 2 preços: cada um aparece quando a voz diz. O 1º card já abre a cena, só com "R$", o rótulo e a fonte.
           const dito = item.numero && dados.itens.length > 1 ? prog(t, ditoEm(item.numero, palavras, inicio) - 0.25, 0.3) : 1;
           const entra = i > 0 ? dito : 1;
           return <div key={i} style={{ ...box, borderColor: dito < 0.5 ? C.borda : cor, marginTop: i === 0 ? 22 : 20, opacity: entra, transform: `translateY(${(1 - entra) * 30}px)` }}>
-            {item.numero && <div style={{ opacity: dito }}><Numero valor={item.numero} tamanho={dados.itens.length > 1 ? 170 : noCard(item.numero)} cor={cor} /></div>}
+            {item.numero && <div style={{ position: 'relative', marginBottom: dados.itens.length > 1 ? 6 : 14 /* a vírgula desce além da linha */ }}>
+              {dito < 1 && MOEDA.test(item.numero) && <div style={{ position: 'absolute', opacity: 1 - dito }}><Numero valor="R$" tamanho={164} cor={C.muted} /></div>}
+              <div style={{ opacity: dito }}><Numero valor={item.numero} tamanho={dados.itens.length > 1 ? 164 : noCard(item.numero)} cor={cor} /></div>
+            </div>}
             {item.rotulo && <div style={{ ...label, color: dito < 0.5 ? C.muted : cor, marginBottom: 8 }}>{item.rotulo}</div>}
             {item.percentual !== undefined && <div style={{ opacity: dito }}><Bar value={item.percentual} color={cor} /></div>}
             <div style={{ ...texto, marginTop: item.percentual !== undefined ? 26 : 0, fontSize: item.numero ? 34 : 48, fontWeight: 800, color: item.rotulo ? C.text : cor, opacity: dito }}>{item.titulo}</div>

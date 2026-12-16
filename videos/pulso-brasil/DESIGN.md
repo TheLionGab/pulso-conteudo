@@ -45,7 +45,7 @@ dono, os vídeos estão em `~/Movies/Pulso News - Mesmo Estilo/` (★ no nome = 
 - **Contraste de 4,5:1 ou mais em todo texto** (dono, 16/12/2026), medido sem contar a sombra e com a filmagem mais clara
   possível atrás. Texto fora de card (chamada, título) fica sobre a placa escura de borda suave (`PLACA`).
 - Conteúdo da cena centrado na altura útil, número grande de até 240 px conforme o tamanho (dono, 16/12/2026).
-- Cena com 2 preços: cada um entra quando a voz diz o valor (dono, 16/12/2026). O card do 1º abre a cena só com rótulo e
+- Cena com 2 preços: cada um entra quando a voz diz o valor (dono, 16/12/2026). O card do 1º abre a cena só com "R$", rótulo e
   fonte; valor, variação e cor vêm com a fala. Queda em vermelho, alta em verde, sem mudança em cinza.
 
 ## Regras de cada episódio
