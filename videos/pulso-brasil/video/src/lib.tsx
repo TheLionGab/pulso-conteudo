@@ -35,9 +35,13 @@ export const C = {
   /** número sem direção: nem alta nem queda */
   neutro: '#E2E8F0',
   card: 'rgba(15,20,25,0.97)',
+  placa: 'rgba(5,7,10,0.66)',
   borda: 'rgba(148,163,184,0.35)',
   trilho: 'rgba(148,163,184,0.2)',
 };
+
+/** Atrás de todo texto fora de card: escurece só ali, com borda suave, e dá 4,5:1 até sobre céu branco (DESIGN.md). */
+export const PLACA = { background: C.placa, boxShadow: `0 0 30px 26px ${C.placa}`, borderRadius: 8 };
 
 export const FONT = 'Inter, system-ui, sans-serif';
 

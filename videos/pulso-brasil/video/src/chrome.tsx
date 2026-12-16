@@ -1,5 +1,5 @@
 import React from 'react';
-import { C, FONT, H, W, clamp01, pop, prog } from './lib';
+import { C, FONT, H, W, clamp01, pop, prog, PLACA } from './lib';
 import type { Palavra, Timeline } from './tipos';
 
 export const BEAT = 60 / 104;
@@ -66,7 +66,7 @@ export const Cabecalho: React.FC<{ t: number; texto: string; fechoS: number }> =
       <div style={{ width: 74, height: 74, borderRadius: 20, background: 'radial-gradient(circle at 50% 40%, #134E3A 0%, #0A2A20 45%, #061510 80%)', border: '1.5px solid rgba(52,211,153,0.35)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 30px rgba(16,185,129,0.25)' }}>
         <LogoMarca size={54} id="hdr" brilho={0.4} />
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <div style={{ ...PLACA, display: 'flex', flexDirection: 'column', gap: 4 }}>
         <div style={{ fontFamily: FONT, fontWeight: 900, fontSize: 31, color: C.text, letterSpacing: 2.5 }}>
           PULSO <span style={{ color: C.greenLight }}>NEWS</span>
         </div>
@@ -105,7 +105,7 @@ export const Legendas: React.FC<{ t: number; timeline: Timeline }> = ({ t, timel
               const ativo = falado && t < w.e + 0.05;
               const ka = ativo ? pop(t, w.s - 0.02, { damping: 12, stiffness: 300 }) : 1;
               return (
-                <span key={i} style={{ fontFamily: FONT, fontWeight: 800, fontSize: REELS.fonte, lineHeight: 1.18, color: w.hl ? C.amber : C.text, opacity: falado ? 1 : 0.6 /* 24/11: 0,35 deixava a palavra futura ilegível no fundo escuro */, display: 'inline-block', transform: `scale(${ativo ? 1 + 0.06 * Math.min(1, 7 / String(w.d).length) * Math.sin(Math.PI * clamp01(ka)) : 1})` /* 28/10: palavra longa crescia 6% e comia o espaço ("emChapada") */, textShadow: w.hl && falado ? '0 0 24px rgba(245,158,11,0.55)' : 'none' }}>
+                <span key={i} style={{ fontFamily: FONT, fontWeight: 800, fontSize: REELS.fonte, lineHeight: 1.18, color: w.hl ? C.amber : C.text, opacity: falado ? 1 : 0.75 /* 4,5:1 até em âmbar; 24/11: 0,35 deixava a palavra futura ilegível no fundo escuro */, display: 'inline-block', transform: `scale(${ativo ? 1 + 0.06 * Math.min(1, 7 / String(w.d).length) * Math.sin(Math.PI * clamp01(ka)) : 1})` /* 28/10: palavra longa crescia 6% e comia o espaço ("emChapada") */, textShadow: w.hl && falado ? '0 0 24px rgba(245,158,11,0.55)' : 'none' }}>
                   {w.d}
                 </span>
               );

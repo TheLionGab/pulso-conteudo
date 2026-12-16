@@ -1,5 +1,5 @@
 import React from 'react';
-import { C, Camada, FONT, ate, clamp01, pathDe, pop, prog } from './lib';
+import { C, Camada, FONT, PLACA, ate, clamp01, pathDe, pop, prog } from './lib';
 import { MapaBR } from './MapaBR';
 import { ALTURA_CENA, BEAT, LogoMarca, TOPO_CENA } from './chrome';
 import type { Cena, Janela, Palavra, Tom } from './tipos';
@@ -11,9 +11,11 @@ const SOMBRA = '0 3px 18px rgba(0,0,0,.85)';
 const box: React.CSSProperties = { background: C.card, border: `2px solid ${C.borda}`, borderRadius: 32, padding: '26px 32px', boxShadow: '0 22px 70px rgba(0,0,0,.4)' };
 const label: React.CSSProperties = { textShadow: SOMBRA, fontFamily: FONT, fontWeight: 800, fontSize: 28, letterSpacing: 2, color: C.muted, textTransform: 'uppercase' };
 const headline: React.CSSProperties = { textShadow: SOMBRA, fontFamily: FONT, fontWeight: 900, fontSize: 72, lineHeight: 1.07, letterSpacing: -1.5, color: C.text };
-/** DESIGN.md regra 8: fonte e data numa linha só, em C.muted. */
-const fonteLinha: React.CSSProperties = { textShadow: '0 0 6px #000, 0 0 12px #000, 0 2px 4px #000' /* 24 px em C.muted some na filmagem clara */, fontFamily: FONT, fontWeight: 600, fontSize: 24, lineHeight: 1.3, color: C.muted, textAlign: 'center', whiteSpace: 'pre-line' /* episódio antigo com 2 linhas não perde a ressalva */ };
 const linhas: React.CSSProperties = { whiteSpace: 'pre-line' };
+/** DESIGN.md regra 8: fonte e data numa linha só, em C.muted, no rodapé do card. */
+const Fonte: React.FC<{ children?: string }> = ({ children }) => children
+  ? <div style={{ fontFamily: FONT, fontWeight: 600, fontSize: 24, lineHeight: 1.3, color: C.muted, marginTop: 12, ...linhas /* episódio antigo com 2 linhas não perde a ressalva */ }}>{children}</div>
+  : null;
 const texto: React.CSSProperties = { fontFamily: FONT, lineHeight: 1.3, ...linhas };
 
 /** Valor de um número exibido em pt-BR ("−2,48%", "R$ 145,50", "+4,2%"); null se não for número. */
@@ -56,11 +58,14 @@ const Numero: React.FC<{ valor: string; tamanho: number; cor: string; margem?: s
 );
 
 const Titulo: React.FC<{ chamada: string; titulo: string; cor: string; primeira?: boolean }> = ({ chamada, titulo, cor, primeira }) => (
-  <>
+  <div style={PLACA}>
     <div style={{ ...label, color: cor }}>{chamada}</div>
     <div style={{ ...headline, ...linhas, marginTop: primeira ? 16 : 18, fontSize: primeira ? 68 : 72 }}>{titulo}</div>
-  </>
+  </div>
 );
+
+/** Tamanho que cabe na largura do card: 240 px até 6 caracteres, 160 com 9 (o teto do giro). */
+const noCard = (numero: string) => Math.min(240, Math.floor(1440 / numero.length));
 
 type ConteudoProps = { dados: Cena; t: number; inicio: number; cta: string; palavras: Palavra[] };
 
@@ -75,14 +80,17 @@ const Conteudo: React.FC<ConteudoProps> = ({ dados, t, inicio, cta, palavras }) 
       return <>
         <Titulo {...dados} cor={C.ouro} primeira />
         {/* quadro 0 já mostra o número inteiro (é a capa no feed); o soco de escala só reforça */}
-        <div style={{ transform: `scale(${1 + 0.06 * Math.exp(-4 * Math.max(0, t - inicio)) * Math.cos(9 * Math.max(0, t - inicio))})`, transformOrigin: '0% 50%' }}>
-          <Numero valor={dados.numero} tamanho={Math.min(240, Math.floor(1550 / dados.numero.length))} cor={cor} margem="12px 0 0" />
+        <div style={{ ...box, borderColor: cor === C.neutro ? C.borda : cor, marginTop: 30 }}>
+          <div style={{ transform: `scale(${1 + 0.06 * Math.exp(-4 * Math.max(0, t - inicio)) * Math.cos(9 * Math.max(0, t - inicio))})`, transformOrigin: '0% 50%' }}>
+            <Numero valor={dados.numero} tamanho={noCard(dados.numero)} cor={cor} />
+          </div>
+          {/* a vírgula do número desce além da linha: o rótulo fica abaixo dela */}
+          <div style={{ ...label, fontSize: 32, color: C.text, letterSpacing: 1, marginTop: 14 }}>{dados.rotulo}</div>
+          {dados.percentual !== undefined && <div style={{ marginTop: 12 }}><Bar value={dados.percentual} color={cor} k={prog(t, inicio + 0.2, 0.8)} /></div>}
+          {dados.pergunta && <div style={{ ...texto, marginTop: 18, paddingTop: 16, borderTop: `2px solid ${C.trilho}`, fontWeight: 800, fontSize: 42 }}>{dados.pergunta}</div>}
+          <Fonte>{dados.fonte}</Fonte>
         </div>
-        {/* a vírgula do número desce além da linha: o rótulo fica abaixo dela */}
-        <div style={{ ...label, fontSize: 32, color: C.text, letterSpacing: 1, marginTop: 22 }}>{dados.rotulo}</div>
-        {dados.percentual !== undefined && <div style={{ marginTop: 12 }}><Bar value={dados.percentual} color={cor} k={prog(t, inicio + 0.2, 0.8)} /></div>}
         {dados.mapa_mt && <div style={{ marginTop: 22 }}><MapaBR altura={440} fracao={{}} rotuloMT={dados.mapa_mt} /></div>}
-        {dados.pergunta && <div style={{ ...box, ...texto, marginTop: 16, fontWeight: 800, fontSize: 42 }}>{dados.pergunta}</div>}
       </>;
     }
     case 'serie_linha': {
@@ -122,6 +130,7 @@ const Conteudo: React.FC<ConteudoProps> = ({ dados, t, inicio, cta, palavras }) 
             <span>{dados.pontos[0].rotulo} · {num(valores[0])}</span>
             <span>{dados.pontos.at(-1)?.rotulo} · {num(valores[valores.length - 1])}</span>
           </div>
+          <Fonte>{dados.fonte}</Fonte>
         </div>
       </>;
     }
@@ -140,14 +149,15 @@ const Conteudo: React.FC<ConteudoProps> = ({ dados, t, inicio, cta, palavras }) 
             </div>;
           })}
           {zero === 50 && <div style={{ ...label, fontSize: 22, display: 'flex', justifyContent: 'space-between', marginTop: 12 }}><span>◀ CAIU</span><span>0</span><span>SUBIU ▶</span></div>}
+          <div style={{ ...texto, fontWeight: 800, fontSize: 36, color: C.neutro, marginTop: 14 }}>{dados.nota}</div>
+          <Fonte>{dados.fonte}</Fonte>
         </div>
-        <div style={{ ...texto, fontWeight: 800, fontSize: 36, color: C.neutro, textAlign: 'center', marginTop: 16 }}>{dados.nota}</div>
       </>;
     }
     case 'mapa_regioes':
       return <>
         <Titulo {...dados} cor={C.azul} />
-        <div style={{ ...box, marginTop: 32 }}><MapaBR altura={720} fracao={dados.regioes} rotuloMT={dados.mapa_mt} /></div>
+        <div style={{ ...box, marginTop: 32 }}><MapaBR altura={720} fracao={dados.regioes} rotuloMT={dados.mapa_mt} /><Fonte>{dados.fonte}</Fonte></div>
       </>;
     case 'cards':
       return <>
@@ -157,11 +167,13 @@ const Conteudo: React.FC<ConteudoProps> = ({ dados, t, inicio, cta, palavras }) 
           // 2 preços na tela: o 1º abre a cena, o 2º entra quando é dito.
           const entra = i > 0 && item.numero ? prog(t, ditoEm(item.numero, palavras, inicio) - 0.25, 0.3) : 1;
           return <div key={i} style={{ ...box, borderColor: cor, marginTop: i === 0 ? 22 : 20, opacity: entra, transform: `translateY(${(1 - entra) * 30}px)` }}>
-            {item.numero && <Numero valor={item.numero} tamanho={180} cor={cor} />}
+            {item.numero && <Numero valor={item.numero} tamanho={dados.itens.length > 1 ? 170 : noCard(item.numero)} cor={cor} />}
             {item.rotulo && <div style={{ ...label, color: cor, marginBottom: 8 }}>{item.rotulo}</div>}
             {item.percentual !== undefined && <Bar value={item.percentual} color={cor} />}
             <div style={{ ...texto, marginTop: item.percentual !== undefined ? 26 : 0, fontSize: item.numero ? 34 : 48, fontWeight: 800, color: item.rotulo ? C.text : cor }}>{item.titulo}</div>
             {item.texto && <div style={{ ...texto, fontSize: 35, fontWeight: 600, marginTop: 22 }}>{item.texto}</div>}
+            {/* dois preços: cada card com a sua fonte; dois textos: uma fonte só, no fim */}
+            {(item.numero || i === dados.itens.length - 1) && <Fonte>{dados.fonte}</Fonte>}
           </div>;
         })}
       </>;
@@ -173,14 +185,17 @@ const Conteudo: React.FC<ConteudoProps> = ({ dados, t, inicio, cta, palavras }) 
           <div style={{ ...label, color: C.ouro }}>O QUE CONFERIR</div>
           <div style={{ ...texto, fontSize: 43, fontWeight: 800, marginTop: 18 }}>{dados.acao}</div>
           <div style={{ ...texto, fontSize: 34, fontWeight: 600, color: C.neutro, marginTop: 26 }}>{dados.apoio}</div>
+          <Fonte>{dados.fonte}</Fonte>
         </div>
       </>;
     case 'fecho_app':
       return <>
         <div style={{ display: 'flex', justifyContent: 'center', marginTop: 40 }}><LogoMarca size={170} k={clamp01(pop(t, inicio))} id="fecho" brilho={0.3} /></div>
-        <div style={{ ...headline, marginTop: 42, textAlign: 'center', fontSize: 82 }}>PULSO <span style={{ color: C.greenLight }}>NEWS</span></div>
-        <div style={{ fontFamily: FONT, fontSize: 34, fontWeight: 700, color: C.muted, textAlign: 'center', marginTop: 16 }}>DO PULSO DO CAMPO</div>
-        <div style={{ ...box, ...texto, marginTop: 46, borderColor: C.greenLight, textAlign: 'center', fontSize: 49, fontWeight: 800, lineHeight: 1.2 }}>{cta}</div>
+        <div style={{ ...PLACA, marginTop: 42 }}>
+          <div style={{ ...headline, textAlign: 'center', fontSize: 82 }}>PULSO <span style={{ color: C.greenLight }}>NEWS</span></div>
+          <div style={{ fontFamily: FONT, fontSize: 34, fontWeight: 700, color: C.muted, textAlign: 'center', marginTop: 16 }}>DO PULSO DO CAMPO</div>
+        </div>
+        <div style={{ ...box, ...texto, marginTop: 46, borderColor: C.greenLight, textAlign: 'center', fontSize: 49, fontWeight: 800, lineHeight: 1.2 }}>{cta}<Fonte>{dados.fonte}</Fonte></div>
         {/* CTA como botão: entra com mola depois do texto e pulsa na batida da trilha */}
         <div style={{ display: 'flex', justifyContent: 'center', marginTop: 44 }}>
           <div style={{
@@ -222,7 +237,6 @@ export const CenaBR: React.FC<{ dados: Cena; t: number; janela: Janela; primeira
       <div style={{ position: 'absolute', left: 58, right: 58, top: TOPO_CENA, color: C.text }}>
         <Encaixe>
           <Conteudo dados={dados} t={t} inicio={janela.s} cta={cta} palavras={palavras} />
-          {dados.fonte && <div style={{ ...fonteLinha, marginTop: 16 }}>{dados.fonte}</div>}
         </Encaixe>
       </div>
     </Camada>
