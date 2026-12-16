@@ -55,6 +55,7 @@ CLIPES = {
     "clima": ["chuva02_nuvens", "chuva01_lavoura", "chuva03_gotas", "cena_ceu_nuvens_cerrado", "cena_ceu_tempestade", "cena14_chuva_lavoura",
               "take_chuva_estrada", "take_temporal_lavoura"],
     "seca": ["cena_solo_rachado", "cena_pasto_seco", "cena_ceu_por_do_sol"],  # não é tema: é a notícia de clima que fala de seca
+    "tempo": ["cena_ceu_nuvens_cerrado", "campo03_horizonte", "cena_ceu_por_do_sol"],  # idem: clima sem chuva nem seca certas
     "cambio": ["porto02_navio", "cena_porto_navio", "cena05_porto"],
     "safra": ["colheita03_frota", "colheita02_graneleiro", "cena_trator_preparo", "cena_colheitadeira_longe",
               "take_lavoura_fileiras_verdes", "take_soja_colheita_sol"],
@@ -62,18 +63,27 @@ CLIPES = {
 }
 DE_CHUVA = {"chuva01_lavoura", "chuva02_nuvens", "chuva03_gotas", "cena_ceu_tempestade", "cena14_chuva_lavoura",
             "take_chuva_estrada", "take_temporal_lavoura", "take_soja_chuva_folhas"}
-SECA = re.compile(r"\b(?:sec[ao]s?|estiagem|estiagens|veranicos?|(?:falta|escassez|atraso) d[ae]s? chuvas?|sem chuvas?)\b", re.I)
-VOLTA = r"(?:volt|retorn|cheg|v[eê]m\b|cai|caem|aparec)"
-SEM_CHUVA = re.compile(rf"\b(?:sem|não há|nem|nenhum[ao]?)\s+(?:previs(?:ão|ões)|sina(?:l|is)|perspectivas?|expectativas?|chances?)\b[^.,;]*\bchuvas?\b"
-                       rf"|\bchuvas?\s+(?:ainda\s+|também\s+)?(?:não|nem|nunca)\s+(?:d[aeá]\w*\s+)?{VOLTA}", re.I)
-CHUVA_VOLTOU = re.compile(r"\bchuvas?\s+(?:volt(?:a|am|ou|aram)|retorn(?:a|am|ou|aram)|cheg(?:a|am|ou|aram)|p(?:õe|õem|ôs) fim|"
-                          r"encerr(?:a|am|ou|aram)|interromp(?:e|em|eu|eram)|alivi(?:a|am|ou|aram))\b", re.I)
+SECA = re.compile(r"\b(?:sec[ao]s?|estiagem|estiagens|veranicos?|(?:falta|escassez) de chuvas?|"
+                  r"sem (?:previsão de |sinal de )?(?:(?:retorno|volta) d[ae] )?chuvas?)\b", re.I)
+TEMPO = re.compile(r"\bchuv|\bchove|\btempora(?:l|is)\b|\btempestade", re.I)
+# Take de chuva só entra quando o título afirma chuva caindo e nada nele nega, adia ou duvida. Fora disso, céu neutro:
+# errar para o neutro ninguém nota; chuva em notícia de estiagem o produtor vê na hora.
+CHOVEU = re.compile(r"\d\s*(?:mm|milímetros)\b|\b(?:tempora(?:l|is)|tempestades?|granizo|enchentes?|excesso de chuvas?)\b|\balag|"
+                    r"\bchuvas? (?:fortes?|intensas?|volumosas?|acima da média|ca(?:i|em|iu|íram)|ating\w+|volt(?:a|am|ou|aram)|"
+                    r"retorn(?:a|am|ou|aram)|cheg(?:a|am|ou|aram)|favorece\w*|benefici\w+|prejudic\w+|atrapalh\w+|alivi\w+)\b", re.I)
+DUVIDA = re.compile(r"\?|\b(?:não|sem|nem|nenhum\w*|nunca|nada|falta\w*|ausência|escass\w*|atraso|demor\w*|tard\w*|irregular\w*|abaixo|"
+                    r"pouc[ao]s?|menos|menor|fracas?|insuficiente\w*|aguard\w*|esper\w*|quando|só|apenas|até|se|deve\w*|pode\w*|prev\w+|"
+                    r"cess\w*|diminu\w*|trégua|depend\w*|precis\w*|ped\w+|risco|alerta)\b", re.I)
+
+
+def de_chuva(titulo):
+    return bool(CHOVEU.search(titulo)) and not DUVIDA.search(titulo) and not SECA.search(titulo)
 
 
 def de_seca(titulo):
-    """Título que fala de seca ou da chuva que não vem. Só a chuva que já voltou muda isso ("Chuva põe fim à seca"); na dúvida,
-    é seca: take de chuva em notícia de estiagem é erro que o produtor vê na hora."""
-    return bool(SEM_CHUVA.search(titulo)) or bool(SECA.search(titulo)) and not CHUVA_VOLTOU.search(titulo)
+    """Título que fala de seca e mais nada de chuva; com as duas coisas ("Chuva põe fim à seca"), nem seca nem chuva: céu neutro."""
+    resto, achados = SECA.subn("", titulo)
+    return bool(achados) and not TEMPO.search(resto)
 
 
 NEUTROS = ["silos02_armazem", "cena_silos_metalicos", "cena03_silos", "cena_armazem_graos", "campo02_trator",
@@ -547,8 +557,9 @@ def montar(pasta, dia, historico, giro, lista, pares):
     temas = [i["tema"] for _, i in itens]
     nomes = [NOME_TEMA[t] for t in temas]
     culturas = {c for c in ("soja", "milho", "boi") if c in temas}
-    takes = ["seca" if i["tema"] == "clima" and de_seca(i["titulo"]) else i["tema"] for _, i in itens]
-    secos = {i["tema"] for _, i in itens if de_seca(i["titulo"])}  # "Estiagem reduz safra de soja": soja, mas sem take de chuva
+    takes = [i["tema"] if i["tema"] != "clima" or de_chuva(i["titulo"]) else "seca" if de_seca(i["titulo"]) else "tempo" for _, i in itens]
+    # "Estiagem reduz safra de soja": takes de soja, menos os de chuva.
+    secos = {i["tema"] for _, i in itens if (SECA.search(i["titulo"]) or TEMPO.search(i["titulo"])) and not de_chuva(i["titulo"])}
     proibidos = {c for c, cultura in ler(ROOT / "config/clipes.json")["cultura"].items() if cultura not in culturas}
     usados = set()
 

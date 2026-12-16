@@ -286,23 +286,36 @@ class Takes(unittest.TestCase):
     def test_clima_de_seca_nao_mostra_chuva(self):
         for titulo, tema in (("Estiagem em Mato Grosso atrasa 12% do plantio", "seca"),
                              ("Estiagem em Mato Grosso atinge 12% da área sem previsão de chuva", "seca"),
+                             ("Chuva demora e 12% da área de Mato Grosso fica sem plantio", "tempo"),
                              ("Chuva em Mato Grosso passa de 100 mm na semana", "clima")):
             noticia = ("Canal Rural", titulo, f"{titulo}. O boletim do tempo saiu nesta segunda-feira para todo o Estado.")
             _, por_tema = self.clipes([*NOTICIAS[:2], noticia])
             self.assertLessEqual(por_tema["clima"], set(giro.CLIPES[tema]), titulo)
 
-    def test_chuva_que_encerra_a_seca_mostra_chuva(self):
-        for titulo, seca in (("Chuva põe fim à seca em Mato Grosso", False), ("Chuva volta após estiagem", False),
-                             ("Tempo seco segue em Mato Grosso", True), ("Falta de chuva atrasa o plantio", True),
-                             ("Frente fria chega ao Estado", False),
-                             ("Estiagem segue em MT sem previsão de retorno da chuva", True),
-                             ("Estiagem continua e não há previsão de chuva", True),
-                             ("Sem previsão de chuva, produtor de MT adia plantio", True),
-                             ("Chuva não volta a Mato Grosso nesta semana", True), ("Chuva não deve voltar antes de janeiro", True),
-                             ("Chuva deve encerrar a estiagem em janeiro", True), ("Atraso das chuvas preocupa produtor", True),
-                             ("Chuvas retornam e aliviam seca", False), ("Chuva não atrapalha a colheita", False),
-                             ("Chuva passa de 100 mm na semana", False)):
+    def test_so_chuva_afirmada_mostra_chuva(self):
+        for titulo in ("Chuva em Mato Grosso passa de 100 mm na semana", "Chuva volta a Mato Grosso", "CHUVAS FORTES ATINGEM SORRISO",
+                       "Temporal alaga lavouras em MT", "Chuva forte prejudica colheita da soja"):
+            self.assertTrue(giro.de_chuva(titulo), titulo)
+        for titulo in ("Chuva põe fim à seca em Mato Grosso", "Chuva volta após estiagem", "Frente fria chega ao Estado",
+                       "Estiagem segue em MT e não há previsão de retorno da chuva", "Sem previsão de chuva, produtor de MT adia plantio",
+                       "Chuva não volta a Mato Grosso nesta semana", "Chuva demora a chegar e atrasa plantio da soja",
+                       "Chuva tarda e preocupa produtores", "Chuva não veio", "Chuva não dá sinais de volta em MT",
+                       "Previsão não indica chuva até o fim do mês", "Chuva escassa preocupa produtor de milho",
+                       "Chuvas irregulares atrasam plantio", "Chuvas abaixo da média preocupam produtores",
+                       "Chuva deve passar de 100 mm em MT", "Quando a chuva volta a Mato Grosso?", "Produtor à espera de chuva forte"):
+            self.assertFalse(giro.de_chuva(titulo), titulo)
+
+    def test_solo_rachado_so_com_seca_e_mais_nada_de_chuva(self):
+        for titulo, seca in (("Tempo seco segue em Mato Grosso", True), ("Falta de chuva atrasa o plantio", True),
+                             ("Estiagem segue em MT sem previsão de retorno da chuva", True), ("Chuva põe fim à seca em Mato Grosso", False),
+                             ("Chuva cai em MT e encerra período de seca", False), ("Frente fria chega ao Estado", False)):
             self.assertIs(giro.de_seca(titulo), seca, titulo)
+
+    def test_todo_dia_tem_take_mesmo_na_estiagem(self):
+        cultura = json.loads((ROOT / "config/clipes.json").read_text(encoding="utf-8"))["cultura"]
+        self.assertFalse(giro.DE_CHUVA & {*giro.CLIPES["seca"], *giro.CLIPES["tempo"], *giro.NEUTROS})
+        # Os neutros sozinhos cobrem o maior giro: abertura, 2 cenas por notícia (4), 2 de preço e o fecho.
+        self.assertGreaterEqual(len(set(giro.NEUTROS) - set(cultura)), 1 + 2 * 4 + 2 + 1)
 
     def test_soja_na_estiagem_nao_mostra_chuva(self):
         noticia = ("Canal Rural", "Estiagem reduz 12% da safra de soja em Mato Grosso",
