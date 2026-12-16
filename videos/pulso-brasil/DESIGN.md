@@ -93,6 +93,8 @@ que já existem; as regras 2, 3 e 5 a 10 continuam valendo, e a 1 e a 4 dão lug
   Número grande na tela, no fato e no detalhe, quando a fala traz um com até 9 caracteres; senão, um card de texto.
 - **Tela e fala juntas** (dono, 16/12/2026): título e card resumem o que a fala daquela cena diz. Card com alvo de
   6 palavras e teto de 8. Milhão e bilhão sempre com a unidade ("de toneladas", "de hectares") ou em R$/US$.
+- **O mesmo grau de certeza na tela e na fala** (dono, 16/12/2026): se a fala diz "deve receber", o título e o card não
+  dizem "recebe", e o contrário também não. Vale para título, card e rótulo do número.
 - **Preço em MT** (`cards`): dois preços do IMEA com a variação do dia, só de pregão que ainda não foi ao ar.
 - **Nada além da notícia:** número, nome e portal da fala e da tela têm de estar no texto do portal. Sem checklist,
   previsão própria ou conselho de venda. Fonte e dia da notícia no rodapé.
