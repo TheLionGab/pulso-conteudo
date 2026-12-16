@@ -164,13 +164,14 @@ const Conteudo: React.FC<ConteudoProps> = ({ dados, t, inicio, cta, palavras }) 
         <Titulo {...dados} cor={C.ouro} />
         {dados.itens.map((item, i) => {
           const cor = cores[item.cor ?? 'neutro'];
-          // 2 preços na tela: o 1º abre a cena, o 2º entra quando é dito.
-          const entra = i > 0 && item.numero ? prog(t, ditoEm(item.numero, palavras, inicio) - 0.25, 0.3) : 1;
-          return <div key={i} style={{ ...box, borderColor: cor, marginTop: i === 0 ? 22 : 20, opacity: entra, transform: `translateY(${(1 - entra) * 30}px)` }}>
-            {item.numero && <Numero valor={item.numero} tamanho={dados.itens.length > 1 ? 170 : noCard(item.numero)} cor={cor} />}
-            {item.rotulo && <div style={{ ...label, color: cor, marginBottom: 8 }}>{item.rotulo}</div>}
-            {item.percentual !== undefined && <Bar value={item.percentual} color={cor} />}
-            <div style={{ ...texto, marginTop: item.percentual !== undefined ? 26 : 0, fontSize: item.numero ? 34 : 48, fontWeight: 800, color: item.rotulo ? C.text : cor }}>{item.titulo}</div>
+          // 2 preços: cada um aparece quando a voz diz. O 1º card já abre a cena, só com o rótulo e a fonte.
+          const dito = item.numero && dados.itens.length > 1 ? prog(t, ditoEm(item.numero, palavras, inicio) - 0.25, 0.3) : 1;
+          const entra = i > 0 ? dito : 1;
+          return <div key={i} style={{ ...box, borderColor: dito < 0.5 ? C.borda : cor, marginTop: i === 0 ? 22 : 20, opacity: entra, transform: `translateY(${(1 - entra) * 30}px)` }}>
+            {item.numero && <div style={{ opacity: dito }}><Numero valor={item.numero} tamanho={dados.itens.length > 1 ? 170 : noCard(item.numero)} cor={cor} /></div>}
+            {item.rotulo && <div style={{ ...label, color: dito < 0.5 ? C.muted : cor, marginBottom: 8 }}>{item.rotulo}</div>}
+            {item.percentual !== undefined && <div style={{ opacity: dito }}><Bar value={item.percentual} color={cor} /></div>}
+            <div style={{ ...texto, marginTop: item.percentual !== undefined ? 26 : 0, fontSize: item.numero ? 34 : 48, fontWeight: 800, color: item.rotulo ? C.text : cor, opacity: dito }}>{item.titulo}</div>
             {item.texto && <div style={{ ...texto, fontSize: 35, fontWeight: 600, marginTop: 22 }}>{item.texto}</div>}
             {/* dois preços: cada card com a sua fonte; dois textos: uma fonte só, no fim */}
             {(item.numero || i === dados.itens.length - 1) && <Fonte>{dados.fonte}</Fonte>}

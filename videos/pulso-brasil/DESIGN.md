@@ -98,6 +98,8 @@ que já existem; as regras 3 e 5 a 10 continuam valendo, e a 1, a 2 e a 4 dão l
   6 palavras e teto de 8. Milhão e bilhão sempre com a unidade ("de toneladas", "de hectares") ou em R$/US$.
 - **O mesmo grau de certeza na tela e na fala** (dono, 16/12/2026): se a fala diz "deve receber", o título e o card não
   dizem "recebe", e o contrário também não. Vale para título, card e rótulo do número.
+- **Preço entra com a voz** (dono, 16/12/2026): o card do 1º preço abre a cena com rótulo e fonte; o valor, a variação e a
+  cor aparecem quando a fala diz o preço. O 2º card entra inteiro quando é dito.
 - **Preço em MT** (`cards`): dois preços do IMEA com a variação do dia, só de pregão que ainda não foi ao ar.
 - **Nada além da notícia:** número, nome e portal da fala e da tela têm de estar no texto do portal. Sem checklist,
   previsão própria ou conselho de venda. Fonte e dia da notícia no rodapé.
