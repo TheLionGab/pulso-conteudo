@@ -47,6 +47,11 @@ INSTITUCIONAL = re.compile(r"(?<!\w)(?:pr[eê]mios?|premia[cç][aã]o|posicionam
                            r"posse|prestigia\w*|diretoria|primeira-dama|homenag\w+|solenidade|cerim[oô]nia|"
                            r"patrim[oô]nio|aposta|l[ií]deres|lideran[cç]a|produ[cç][aã]o industrial|petrobras)(?!\w)", re.I)
 
+# Morte de pessoa não é pauta do giro: em 24/12/2026 um obituário teve a maior nota do dia (tema insumo).
+# "Morreu" no resumo pode ser do gado; por isso só vale no título.
+MORRE = re.compile(r"(?<!\w)morre(?:u)?(?!\w)", re.I)
+OBITUARIO = re.compile(r"(?<!\w)(?:falec\w+|obitu[aá]rio|vel[oó]rio|nota de pesar)(?!\w)", re.I)
+
 GENERICOS = ("safra", "mercado", "clima")  # só valem quando o título não cita produto, insumo, frete, crédito nem dólar
 
 
@@ -56,6 +61,10 @@ def tema_de(item):
         if achados:
             return min([a for a in achados if a[1] not in GENERICOS] or achados)[1]
     return None
+
+
+def morte_de_pessoa(item):
+    return bool(MORRE.search(item["titulo"]) or OBITUARIO.search(f"{item['titulo']} {item['resumo']}"))
 
 
 def palavras(titulo):
@@ -127,7 +136,7 @@ def candidatas(pasta, dia, historico):
         except ValueError:
             continue
         tema = tema_de(item)
-        if not 0 <= idade <= IDADE_MAX or not tema:
+        if not 0 <= idade <= IDADE_MAX or not tema or morte_de_pessoa(item):
             continue
         if item["url"] in urls or any(parecidos(item["titulo"], t) for t in titulos):
             continue

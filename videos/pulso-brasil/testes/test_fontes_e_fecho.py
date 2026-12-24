@@ -192,6 +192,23 @@ class VariosPortais(unittest.TestCase):
         for titulo in ("Posse da diretoria da Famato reúne produtores de soja", "Autoridades prestigiam produtores de soja"):
             self.assertTrue(noticias.INSTITUCIONAL.search(titulo), titulo)
 
+    def test_morte_de_pessoa_nao_entra_na_lista(self):
+        """Em 24/12/2026 um obituário teve a maior nota do dia, com o tema insumo."""
+        resumo = ("O empresário atuava no mercado de insumos e fertilizantes em Mato Grosso, com 40 anos de trabalho no setor. "
+                  "A família comunicou a notícia nas redes sociais nesta quarta-feira.")
+        for titulo, fim in (("Morre Fulano de Tal, aos 83 anos", ""), ("Pioneiro dos fertilizantes em Mato Grosso morre aos 83 anos", ""),
+                            ("Fertilizantes: setor se despede de pioneiro em Mato Grosso", " O falecimento foi na quarta-feira (23).")):
+            pasta, _ = pasta_do_dia([*NOTICIAS, ("Agrolink", titulo, resumo + fim)])
+            lista = [i["titulo"] for i in noticias.candidatas(pasta, DIA, [])]
+            self.assertNotIn(titulo, lista)
+            self.assertEqual(len(lista), len(NOTICIAS))
+
+    def test_perda_de_gado_continua_sendo_noticia(self):
+        gado = ("Agrolink", "Frio mata 2 mil bois em Mato Grosso", "O frio matou 2 mil bois em fazendas de Mato Grosso. O pecuarista que perdeu "
+                "gado deve avisar o órgão de defesa do Estado, porque cada animal que morreu precisa de registro.")
+        pasta, _ = pasta_do_dia([*NOTICIAS, gado])
+        self.assertIn(gado[1], [i["titulo"] for i in noticias.candidatas(pasta, DIA, [])])
+
     def test_quatro_noticias_com_quatro_temas(self):
         lista = [{"id": f"n{k}", "tema": t, "portal": p} for k, (t, p) in
                  enumerate([("soja", "A"), ("boi", "A"), ("credito", "B"), ("milho", "B"), ("milho", "C")])]
