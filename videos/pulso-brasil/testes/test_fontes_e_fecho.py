@@ -192,22 +192,37 @@ class VariosPortais(unittest.TestCase):
         for titulo in ("Posse da diretoria da Famato reúne produtores de soja", "Autoridades prestigiam produtores de soja"):
             self.assertTrue(noticias.INSTITUCIONAL.search(titulo), titulo)
 
+    def na_lista(self, titulo, resumo):
+        pasta, _ = pasta_do_dia([*NOTICIAS, ("Agrolink", titulo, resumo)])
+        lista = [i["titulo"] for i in noticias.candidatas(pasta, DIA, [])]
+        self.assertGreaterEqual(len(lista), len(NOTICIAS), titulo)
+        return titulo in lista
+
     def test_morte_de_pessoa_nao_entra_na_lista(self):
         """Em 24/12/2026 um obituário teve a maior nota do dia, com o tema insumo."""
         resumo = ("O empresário atuava no mercado de insumos e fertilizantes em Mato Grosso, com 40 anos de trabalho no setor. "
                   "A família comunicou a notícia nas redes sociais nesta quarta-feira.")
-        for titulo, fim in (("Morre Fulano de Tal, aos 83 anos", ""), ("Pioneiro dos fertilizantes em Mato Grosso morre aos 83 anos", ""),
-                            ("Fertilizantes: setor se despede de pioneiro em Mato Grosso", " O falecimento foi na quarta-feira (23).")):
-            pasta, _ = pasta_do_dia([*NOTICIAS, ("Agrolink", titulo, resumo + fim)])
-            lista = [i["titulo"] for i in noticias.candidatas(pasta, DIA, [])]
-            self.assertNotIn(titulo, lista)
-            self.assertEqual(len(lista), len(NOTICIAS))
+        for titulo, fim in (("Morre Fulano de Tal, aos 83 anos", ""), ("Morre pioneiro da soja em Mato Grosso", ""),
+                            ("Pioneiro dos fertilizantes em Mato Grosso morre aos 83 anos", ""),
+                            ("Produtor de soja morre em acidente com colheitadeira em Mato Grosso", ""),
+                            ("Ex-ministro que abriu o crédito rural morre em Brasília", ""),
+                            ("Morte de pioneiro dos fertilizantes em Mato Grosso", ""), ("Luto no agro: insumos perdem pioneiro em Mato Grosso", ""),
+                            ("Fertilizantes: setor se despede de pioneiro em Mato Grosso", " Ele morreu na quarta-feira (23), aos 83 anos."),
+                            ("Fertilizantes: setor se despede de pioneiro em Mato Grosso", " O velório será em Cuiabá.")):
+            self.assertFalse(self.na_lista(titulo, resumo + fim), titulo + fim)
 
-    def test_perda_de_gado_continua_sendo_noticia(self):
-        gado = ("Agrolink", "Frio mata 2 mil bois em Mato Grosso", "O frio matou 2 mil bois em fazendas de Mato Grosso. O pecuarista que perdeu "
-                "gado deve avisar o órgão de defesa do Estado, porque cada animal que morreu precisa de registro.")
-        pasta, _ = pasta_do_dia([*NOTICIAS, gado])
-        self.assertIn(gado[1], [i["titulo"] for i in noticias.candidatas(pasta, DIA, [])])
+    def test_perda_no_campo_e_heranca_continuam_sendo_noticia(self):
+        """A palavra "morte" não basta: gado, lavoura, dívida e seguro são notícia para o produtor."""
+        raio = "A descarga matou 30 animais em uma fazenda de Mato Grosso. O pecuarista que perdeu gado deve avisar a defesa sanitária, porque cada boi que morreu precisa de registro."
+        for titulo, resumo in (
+                ("Gado morre após queda de raio em Mato Grosso", raio), ("Morre gado de frio em Mato Grosso", raio),
+                ("Boi morre de frio e pecuaristas de Mato Grosso calculam prejuízo", raio), ("Pecuarista relata que boi morreu após raio em Mato Grosso", raio),
+                ("Rebanho de bois morreu após intoxicação em Mato Grosso", raio),
+                ("Lavoura de soja morre com a seca em Mato Grosso", "A falta de chuva matou parte da lavoura de soja no norte de Mato Grosso, e o produtor avalia replantar."),
+                ("Morte súbita da soja avança em lavouras de Mato Grosso", "A doença reduz a produtividade da soja e preocupa produtores de Mato Grosso nesta safra."),
+                ("Dívidas rurais: como fica o crédito em Mato Grosso", "Projeto permite que herdeiros de produtor falecido renegociem dívidas de crédito rural em Mato Grosso."),
+                ("Seguro rural cobre falecimento do produtor e quita dívida em Mato Grosso", "O seguro rural paga o saldo do crédito em caso de morte do titular.")):
+            self.assertTrue(self.na_lista(titulo, resumo), titulo)
 
     def test_quatro_noticias_com_quatro_temas(self):
         lista = [{"id": f"n{k}", "tema": t, "portal": p} for k, (t, p) in

@@ -48,9 +48,16 @@ INSTITUCIONAL = re.compile(r"(?<!\w)(?:pr[eê]mios?|premia[cç][aã]o|posicionam
                            r"patrim[oô]nio|aposta|l[ií]deres|lideran[cç]a|produ[cç][aã]o industrial|petrobras)(?!\w)", re.I)
 
 # Morte de pessoa não é pauta do giro: em 24/12/2026 um obituário teve a maior nota do dia (tema insumo).
-# "Morreu" no resumo pode ser do gado; por isso só vale no título.
-MORRE = re.compile(r"(?<!\w)morre(?:u)?(?!\w)", re.I)
-OBITUARIO = re.compile(r"(?<!\w)(?:falec\w+|obitu[aá]rio|vel[oó]rio|nota de pesar)(?!\w)", re.I)
+# Perda de gado, morte súbita da soja e herdeiro ou seguro de produtor falecido são notícia e continuam entrando.
+_PESSOA = (r"(?:pioneir|empres[aá]ri|produtor|pecuarist|agricultor|fazendeir|fundador|presidente|engenheir|agr[oô]nom|"
+           r"pesquisador|trabalhador|funcion[aá]ri|motorist|caminhoneir|piloto|l[ií]der|ministr|governador|prefeit|"
+           r"deputad|senador)\w*")
+_GADO = r"(?:bois?|gado|vacas?|bezerr\w+|rebanhos?|anima(?:l|is)|novilh\w+|touros?|bovin\w+)(?!\w)"
+_MORREU = r"(?<!\w)(?:morre|morreu|falece|faleceu)(?!\w)"
+MORTE_NO_TITULO = re.compile(rf"^(?:morre|morreu)\s+(?!(?:(?:o|a|um|uma)\s+)?{_GADO})|^(?:morte|falecimento)\s+d[aeo]s?\s+{_PESSOA}|"
+                             rf"(?<!\w)luto(?!\w)|(?<!\w){_PESSOA}(?:(?!(?<!\w){_GADO}).)*{_MORREU}", re.I)
+OBITUARIO = re.compile(rf"{_MORREU}[^.!?]{{0,90}}(?<!\w)aos \d{{1,3}} anos|(?<!\w)aos \d{{1,3}} anos[^.!?]{{0,60}}{_MORREU}|"
+                       r"(?<!\w)(?:obitu[aá]rio|vel[oó]rio|sepultamento|nota de pesar)(?!\w)", re.I)
 
 GENERICOS = ("safra", "mercado", "clima")  # só valem quando o título não cita produto, insumo, frete, crédito nem dólar
 
@@ -64,7 +71,7 @@ def tema_de(item):
 
 
 def morte_de_pessoa(item):
-    return bool(MORRE.search(item["titulo"]) or OBITUARIO.search(f"{item['titulo']} {item['resumo']}"))
+    return bool(MORTE_NO_TITULO.search(item["titulo"]) or OBITUARIO.search(f"{item['titulo']}. {item['resumo']}"))
 
 
 def palavras(titulo):
