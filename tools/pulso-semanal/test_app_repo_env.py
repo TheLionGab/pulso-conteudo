@@ -12,7 +12,6 @@ PADRAO = Path.home() / 'Developer/Pulso-Do-Campo'
 CASOS = (
     (promessa_app, 'REPO_APP', ''),
     (app, 'PUBLICADOR', 'scripts/pulso-news/publicar.mjs'),
-    (render, 'AUDIO', 'scripts/pulso-news/remotion/audio'),
 )
 
 
@@ -24,7 +23,7 @@ def recarregar(modulo, env):
         return getattr(modulo, NOME[modulo.__name__])
 
 
-NOME = {'promessa_app': 'REPO_APP', 'app': 'PUBLICADOR', 'render': 'AUDIO'}
+NOME = {'promessa_app': 'REPO_APP', 'app': 'PUBLICADOR'}
 
 
 class AppRepoEnvTest(unittest.TestCase):
@@ -50,11 +49,18 @@ class AppRepoEnvTest(unittest.TestCase):
         anterior = {
             'promessa_app': home / 'Developer/Pulso-Do-Campo',
             'app': home / 'Developer/Pulso-Do-Campo/scripts/pulso-news/publicar.mjs',
-            'render': home / 'Developer/Pulso-Do-Campo/scripts/pulso-news/remotion/audio',
         }
         for modulo, _, _ in CASOS:
             with self.subTest(modulo.__name__):
                 self.assertEqual(recarregar(modulo, {}), anterior[modulo.__name__])
+
+    def test_voz_mora_neste_repo(self):
+        # O app apagou a pasta de voz (Pulso-Do-Campo#1591): não pode voltar a depender dele.
+        with mock.patch.dict(os.environ, {'PULSO_APP_REPO': '/tmp/outro-app'}):
+            importlib.reload(render)
+        self.assertEqual(render.AUDIO, Path(render.__file__).resolve().parent / 'audio')
+        for nome in ('voz_elevenlabs.py', 'voz_kokoro.py', 'roteiro_parse.py'):
+            self.assertTrue((render.AUDIO / nome).is_file(), nome)
 
 
 if __name__ == '__main__':
