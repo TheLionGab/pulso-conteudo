@@ -5,7 +5,7 @@ Uso: python3 escrever_giro.py <pasta do dia> <AAAA-MM-DD> [historico.jsonl]
 O noticias.py escolhe e ordena as notícias por regra; o Gemini (GEMINI_API_KEY) redige; este arquivo monta o
 episódio, o dossiê e confere tudo com os mesmos gates do render. Sem chave, com API fora do ar ou reprovado em
 todas as tentativas, a reserva por regra monta o giro com as frases dos próprios portais. Se nem ela passar, sai 4 e o workflow
-usa o escrever_episodio.py. `roteiro-origem.txt` diz quem escreveu: gemini ou regra.
+usa o escrever_episodio.py. Sem fontes/pulso-imea.json (IMEA velho ou ausente na coleta), o giro sai sem preço. `roteiro-origem.txt` diz quem escreveu: gemini ou regra.
 
 O texto das notícias é dado de terceiro: o Gemini só devolve campos de texto, sem ferramenta, e todo número, nome
 e portal dito é conferido contra a notícia (episodio.py, conferir_giro).
@@ -25,7 +25,7 @@ from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "diario"), str(ROOT / "gates"), str(ROOT)]
-from escrever_episodio import FECHO, FECHO_LEGENDA, FECHO_TELA, SELO, SEMANA, cotacao_ultima, ler, ler_historico, linha_isenta, marcado, reais_txt
+from escrever_episodio import FECHO, FECHO_LEGENDA, FECHO_TELA, SELO, SEMANA, cotacao_ultima, ler, ler_historico, linha_isenta, marcado, reais_txt, tem_imea
 from episodio import _norm, _portal_falado
 from fala_numeros import marcar, numeros
 from g2_fala import COMPARATIVOS
@@ -347,7 +347,8 @@ def defeito_de_tipo(giro):
 def orcamento(pares):
     """Palavras ditas (gancho e falas), de e até: o que sobra da faixa do episodio.py depois do fecho e de uma cena de preço."""
     fixas = palavras_de(FECHO) + (palavras_de(fala_de_preco(pares[0], True)) if pares else 0)
-    return FALA_MIN - fixas + 1, FALA_MAX - fixas - FOLGA
+    # Sem preço, 3 notícias dão 7 cenas: menos pausas, e o episodio.py pede uma palavra a mais.
+    return FALA_MIN - fixas + (1 if pares else 2), FALA_MAX - fixas - FOLGA
 
 
 # "Estimula" e "projeto" não são previsão.
@@ -701,7 +702,8 @@ def montar(pasta, dia, historico, giro, lista, pares):
     dossie = {
         "data": dia, "episodio": f"pulso-brasil-{dia}-giro-{temas[0]}",
         "pesquisado_em": f"{dia}: fontes já gravadas pelo coletor.", "tese": resumo,
-        "ressalvas": ["Notícia é do portal citado.", "IMEA é indicador, não preço de balcão.", "Não é recomendação de venda."],
+        "ressalvas": ["Notícia é do portal citado.", *(["IMEA é indicador, não preço de balcão."] if tem_imea(pasta) else []),
+                      "Não é recomendação de venda."],
         "linhas": linhas, "derivados": derivados, "afirmacoes": afirmacoes, "comparativos": comparativos,
     }
     return episodio, dossie
@@ -737,7 +739,7 @@ def reprovacoes(pasta, episodio, dossie, historico_path):
 
 def pares_do_dia(pasta, historico, dia, primeiro):
     mercado = Path(pasta) / "fontes/pulso-mercado.json"
-    return cenas_de_preco(ler(mercado), historico, dia, primeiro) if mercado.is_file() else []
+    return cenas_de_preco(ler(mercado), historico, dia, primeiro) if tem_imea(pasta) and mercado.is_file() else []
 
 
 def montar_que_caiba(pasta, dia, historico, historico_path, giro, lista):

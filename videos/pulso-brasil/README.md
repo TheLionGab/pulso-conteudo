@@ -57,7 +57,8 @@ do dia"). `diario/coletar_dados.py` lê os feeds dos portais (`FEEDS_PORTAIS`) e
 da própria matéria. `diario/noticias.py` escolhe as notícias de `fontes/portais-agro.json` por regra (relevância para MT,
 até 4 por portal, sem repetir em 7 dias); o Gemini redige (`GEMINI_API_KEY`) e os gates do render conferem, com até 9 tentativas; sem
 Gemini, a reserva monta com as frases dos portais, citados; sem 3 temas bons no dia sai 4 e o workflow usa
-`diario/escrever_episodio.py` (episódio de preço). `roteiro-origem.txt` diz quem escreveu, e o workflow abre issue
+`diario/escrever_episodio.py` (episódio de preço). IMEA velho ou ausente não derruba o dia: o giro sai sem preço, e só
+sem giro o dia fica sem episódio, com o motivo em `sem-episodio.txt`. `roteiro-origem.txt` diz quem escreveu, e o workflow abre issue
 quando não foi o Gemini. As instruções de redação são o `PROMPT` do script.
 O diário local do Mac (`agendado.sh`, 13:30) foi excluído em 01/12/2026; o diário roda só no workflow.
 Visual: `DESIGN.md` nesta pasta, com os vídeos aprovados em `referencia/aprovados.jpg`.

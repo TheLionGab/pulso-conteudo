@@ -47,6 +47,7 @@ def pasta_do_dia(itens=NOTICIAS, publicado="2026-12-15"):
          "url": f"https://exemplo.com.br/{k}", "relevancia": 5, "mt": True, "assuntos": [], "repercussao": 0}
         for k, (portal, titulo, resumo) in enumerate(itens)]})
     gravar("bcb-ptax.json", {"value": [{"cotacaoVenda": 5.4321, "dataHoraCotacao": "2026-12-14 13:00:00"}]})
+    gravar("pulso-imea.json", {"imea_mt": {"soja": {"2026-12-11": 138.11, "2026-12-14": 137.66}}})  # IMEA novo na coleta
     gravar("pulso-mercado.json", {"data": "2026-12-14",
                                   "mercado": {"soja": preco(137.66, 138.11), "milho": preco(42.55, 42.94)}})
     historico = pasta / "historico.jsonl"

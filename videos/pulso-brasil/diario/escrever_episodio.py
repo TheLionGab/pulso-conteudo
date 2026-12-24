@@ -88,6 +88,10 @@ def ler_historico(caminho):
 def por_data(item):
     return item["data"]
 
+def tem_imea(pasta):
+    """A coleta só grava este arquivo com IMEA novo; sem ele, nenhum preço do IMEA vai ao ar."""
+    return (Path(pasta) / "fontes/pulso-imea.json").is_file()
+
 AMPLITUDE_MINIMA = 1.0  # abaixo de R$ 1 entre praças não há o que contar
 
 def escolher(mercado, dia, linhas):
@@ -370,6 +374,11 @@ def montar(pasta, dia, linhas):
 
 def escrever(pasta, dia, historico_path):
     pasta = Path(pasta)
+    if not tem_imea(pasta):
+        motivo = pasta / "sem-imea.txt"
+        motivo = motivo.read_text(encoding="utf-8").strip() if motivo.is_file() else "IMEA fora da coleta"
+        (pasta / "sem-episodio.txt").write_text("sem giro, e o episódio de preço exige IMEA novo: %s\n" % motivo, encoding="utf-8")
+        return "sem-episodio"
     pronto = montar(pasta, dia, ler_historico(historico_path))
     if pronto is None:
         (pasta / "sem-episodio.txt").write_text("sem cultura livre com pracas nas fontes\n", encoding="utf-8")

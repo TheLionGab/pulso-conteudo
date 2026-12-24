@@ -44,6 +44,7 @@ class EscreverEpisodio(unittest.TestCase):
         (pasta / "fontes/bcb-ptax.json").write_text(json.dumps({
             "value": [{"cotacaoVenda": 5.6934, "dataHoraCotacao": "2026-12-04 13:00:00"}],
         }), encoding="utf-8")
+        (pasta / "fontes/pulso-imea.json").write_text("{}", encoding="utf-8")  # a coleta só grava com IMEA novo
         (pasta / "fontes/portais-agro.json").write_text(json.dumps({
             "itens": [{"portal": "Canal Rural", "titulo": "Pecuarista de Mato Grosso segura a venda",
                        "publicado_em": "2026-12-04"}],
