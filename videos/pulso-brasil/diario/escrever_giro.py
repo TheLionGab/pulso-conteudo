@@ -265,7 +265,19 @@ def numero_de_tela(texto):
     return next(valores_de_tela(texto), ("", ""))
 
 
-def giro_por_regra(lista, bloqueados, quantas):
+DETALHE_MAX = 44  # palavras ditas no detalhe de cada notícia da reserva
+DETALHE_SEM_PRECO = (50, 56)  # sem a cena de preço (umas 52 palavras) sobra tempo
+
+
+def pode_abrir(item, bloqueados):
+    """A notícia tem no título o número que a reserva precisa para abrir o vídeo."""
+    titulo = item["titulo"].rstrip(" .!")
+    numero = numero_de_tela(titulo)[0]
+    return bool(numero and item["tema"] not in bloqueados and dizivel(titulo, 26) and not ainda_nao_aconteceu(numero, item)
+                and any(dizivel(f, DETALHE_MAX) for f in frases(item["resumo"])))
+
+
+def giro_por_regra(lista, bloqueados, quantas, detalhe_max=DETALHE_MAX):
     """Mesma forma da resposta do Gemini, só com frases dos portais, citados."""
     prontas = []
     for item, repete in [(i, False) for i in lista] + [(i, True) for i in lista]:  # 2ª volta: aceita portal repetido
@@ -276,7 +288,7 @@ def giro_por_regra(lista, bloqueados, quantas):
             continue
         detalhe = ""
         for frase in frases(item["resumo"]):
-            if dizivel(f"{detalhe}{frase}", 44):
+            if dizivel(f"{detalhe}{frase}", detalhe_max):
                 detalhe += frase + ". "
         if not detalhe:
             continue
@@ -801,10 +813,15 @@ def pelo_gemini(pasta, dia, historico, historico_path, lista, bloqueados):
 
 
 def pela_regra(pasta, dia, historico, historico_path, lista, bloqueados):
-    for quantas in (3, 4):
-        giro = giro_por_regra(lista, bloqueados, quantas)
+    tentativas = [(lista, 3, DETALHE_MAX), (lista, 4, DETALHE_MAX)]
+    if not tem_imea(pasta):  # não há episódio de preço depois: a reserva é a última chance do dia
+        abertura = next((i for i in lista if pode_abrir(i, bloqueados)), None)
+        abre_primeiro = [abertura] + [i for i in lista if i is not abertura] if abertura else lista
+        tentativas += [(abre_primeiro, quantas, teto) for teto in (DETALHE_MAX, *DETALHE_SEM_PRECO) for quantas in (3, 4)]
+    for ordem, quantas, teto in tentativas:
+        giro = giro_por_regra(ordem, bloqueados, quantas, teto)
         if not giro or len(giro["noticias"]) < 3:
-            return None
+            continue
         try:
             episodio, dossie, falhas = montar_que_caiba(pasta, dia, historico, historico_path, giro, lista)
         except ValueError as e:

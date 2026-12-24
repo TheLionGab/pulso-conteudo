@@ -6,13 +6,18 @@ também não pode virar preço no ar.
 import contextlib
 import io
 import json
+import os
+import re
+import subprocess
+import sys
 import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 from unittest import mock
 
 from test_coleta import coleta
-from test_giro import Gemini, ep, giro, noticias
+from test_giro import Gemini, ep, escrever, giro, noticias, pasta_do_dia
 import conferir_episodio
 import escrever_episodio
 
@@ -163,6 +168,57 @@ class SemImea(unittest.TestCase):
         self.assertEqual(self.coletar(), 0)
         self.assertEqual(self.escrever(), "regra")
         self.conferir_que_nao_ha_imea_no_ar()
+
+    def test_reserva_com_resumo_curto_usa_o_tempo_que_era_do_preco(self):
+        """As três notícias curtas de test_giro só davam 178 palavras sem a cena de preço; o piso é 190."""
+        pasta, historico = pasta_do_dia()
+        (pasta / "fontes/pulso-imea.json").unlink()
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(escrever(pasta, historico, Gemini()), "regra")
+        self.assertNotIn("preco1", (pasta / "episodio.json").read_text(encoding="utf-8"))
+
+    def test_reserva_acha_a_noticia_que_abre_mesmo_atras_de_outra_do_mesmo_tema(self):
+        """Em 24/12/2026 havia 18 notícias boas e a reserva não saiu: a única com número era a 2ª do tema."""
+        itens = [("Agrolink", "Produtores de Mato Grosso seguram a venda da soja", NOTICIAS[0][1]), ("Globo Rural", *NOTICIAS[0]),
+                 ("Canal Rural", "Bancos pedem mais garantias no crédito rural", NOTICIAS[1][1]),
+                 ("Compre Rural", "Frigoríficos procuram gado pronto em Mato Grosso", NOTICIAS[2][1])]
+        pasta, historico = pasta_do_dia(itens)
+        lista = noticias.candidatas(pasta, "2026-12-15", [])
+        lista.sort(key=lambda i: i["portal"] != "Agrolink")  # a de soja sem número vem antes da que tem
+        self.assertEqual(len(lista), 4)
+        self.assertIsNone(giro.giro_por_regra(lista, set(), 3))
+        with mock.patch.object(giro, "candidatas", lambda *_: lista), contextlib.redirect_stderr(io.StringIO()):
+            self.assertIsNone(escrever(pasta, historico, Gemini()))  # com IMEA novo nada muda: quem cobre é o episódio de preço
+            (pasta / "fontes/pulso-imea.json").unlink()
+            self.assertEqual(escrever(pasta, historico, Gemini()), "regra")
+
+    def rodar_passo_do_roteiro(self, codigo_giro):
+        """Roda o passo do workflow como ele está no arquivo, com o código em que o giro saiu."""
+        workflow = (giro.ROOT.parents[1] / ".github/workflows/pulso-brasil-diario.yml").read_text(encoding="utf-8")
+        passo = next(p for p in re.split(r"\n      - (?=name:|uses:)", workflow) if p.startswith("name: Roteiro do dia"))
+        script = textwrap.dedent(passo.split("        run: |\n", 1)[1])
+        base = self.pasta.parent
+        (base / "bin").mkdir()
+        (base / "bin/python").symlink_to(sys.executable)
+        ambiente = {"PATH": f"{base / 'bin'}:{os.environ['PATH']}", "RAIZ": str(giro.ROOT), "PASTA": str(self.pasta), "DIA": DIA, "LOGS": str(base),
+                    "TRAVA": str(self.trava), "PULSO_HISTORICO": str(self.historico), "CODIGO_GIRO": codigo_giro,
+                    "GITHUB_ENV": str(base / "env"), "GITHUB_OUTPUT": str(base / "saida")}
+        passou = subprocess.run(["bash", "-eo", "pipefail", "-c", script], env=ambiente, capture_output=True, text=True)
+        return passou, (base / "env").read_text(encoding="utf-8")
+
+    def test_workflow_dia_sem_giro_possivel_fica_sem_episodio_e_sem_erro(self):
+        self.assertEqual(self.coletar(quantas=2), 0)
+        passou, ambiente = self.rodar_passo_do_roteiro("4")
+        self.assertEqual(passou.returncode, 0, passou.stderr)
+        self.assertIn("SEM_EPISODIO=1", ambiente)
+        self.assertIn("IMEA de 2026-12-18 é velho demais", passou.stdout)
+
+    def test_workflow_giro_quebrado_sem_imea_falha_o_job(self):
+        self.assertEqual(self.coletar(), 0)
+        passou, ambiente = self.rodar_passo_do_roteiro("124")
+        self.assertEqual(passou.returncode, 1)
+        self.assertIn("O giro quebrou (código 124)", passou.stderr)
+        self.assertNotIn("SEM_EPISODIO", ambiente)
 
     def test_sem_tres_noticias_o_dia_fica_sem_episodio_com_o_motivo(self):
         self.assertEqual(self.coletar(quantas=2), 0)

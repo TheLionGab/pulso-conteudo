@@ -340,6 +340,11 @@ jobs:
           # O que o script coletou não pode ter sido mexido e fontes/ não pode ter ganhado arquivo.
           python -I "$RAIZ/diario/coletar_dados.py" --conferir "$PASTA" --trava "$TRAVA" 2>&1 | tee -a "$LOGS/roteiro.log"
           if [ -f "$PASTA/sem-episodio.txt" ]; then
+            # 4 = dia sem giro possível. Outro código é giro quebrado (erro, tempo esgotado) sem reserva: o job falha e avisa.
+            if [ "$CODIGO_GIRO" != 4 ]; then
+              echo "O giro quebrou (código ${CODIGO_GIRO:-nenhum}) e não há episódio de preço: $(cat "$PASTA/sem-episodio.txt")" | tee -a "$LOGS/roteiro.log" >&2
+              exit 1
+            fi
             echo "SEM_EPISODIO=1" >> "$GITHUB_ENV"
             echo "Sem episódio: $(cat "$PASTA/sem-episodio.txt")"
           fi
@@ -632,7 +637,7 @@ jobs:
               estado="A publicação pode ter ocorrido (o job de publicar falhou ou foi cancelado): confira o app e o historico.jsonl antes de rodar de novo."
             fi
           elif [ "$GERAR" = success ] && [ -f "$RUNNER_TEMP/artefato/sem-episodio.txt" ]; then
-            estado="Não houve episódio neste run, sem erro: $(cat "$RUNNER_TEMP/artefato/sem-episodio.txt")"
+            estado="Não houve episódio neste run: $(cat "$RUNNER_TEMP/artefato/sem-episodio.txt")"
             log="$(tail -n 12 "$RUNNER_TEMP/artefato/logs/roteiro.log" 2>/dev/null | bash videos/pulso-brasil/diario/redigir.sh || true)"
           elif [ "$GERAR" = success ]; then
             # O vídeo saiu, mas sem o Gemini: avisa no dia, em vez de semanas de reserva sem ninguém ver.
