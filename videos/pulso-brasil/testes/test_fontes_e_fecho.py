@@ -207,6 +207,12 @@ class VariosPortais(unittest.TestCase):
                             ("Produtor de soja morre em acidente com colheitadeira em Mato Grosso", ""),
                             ("Ex-ministro que abriu o crédito rural morre em Brasília", ""),
                             ("Morte de pioneiro dos fertilizantes em Mato Grosso", ""), ("Luto no agro: insumos perdem pioneiro em Mato Grosso", ""),
+                            ("Morte do ex-ministro da Agricultura deixa legado na soja", ""), ("Agro de Mato Grosso: morre pioneiro da soja", ""),
+                            ("Morre, em Cuiabá, pioneiro da soja", ""), ("Raio mata trabalhador rural em fazenda de soja em Mato Grosso", ""),
+                            ("Dois trabalhadores morrem soterrados em silo de soja em Mato Grosso", ""),
+                            ("Produtor rural é morto a tiros em fazenda de soja em Mato Grosso", ""),
+                            ("Acidente na BR-163 mata caminhoneiro que levava soja em Mato Grosso", ""),
+                            ("Acidente com carreta de soja deixa dois mortos na BR-163 em Mato Grosso", ""),
                             ("Fertilizantes: setor se despede de pioneiro em Mato Grosso", " Ele morreu na quarta-feira (23), aos 83 anos."),
                             ("Fertilizantes: setor se despede de pioneiro em Mato Grosso", " O velório será em Cuiabá.")):
             self.assertFalse(self.na_lista(titulo, resumo + fim), titulo + fim)
@@ -217,8 +223,10 @@ class VariosPortais(unittest.TestCase):
         for titulo, resumo in (
                 ("Gado morre após queda de raio em Mato Grosso", raio), ("Morre gado de frio em Mato Grosso", raio),
                 ("Boi morre de frio e pecuaristas de Mato Grosso calculam prejuízo", raio), ("Pecuarista relata que boi morreu após raio em Mato Grosso", raio),
+                ("Raio mata 30 bois de pecuarista em Mato Grosso", raio), ("Pecuarista perde 80 cabeças: boiada morre de frio em Mato Grosso", raio),
                 ("Rebanho de bois morreu após intoxicação em Mato Grosso", raio),
                 ("Lavoura de soja morre com a seca em Mato Grosso", "A falta de chuva matou parte da lavoura de soja no norte de Mato Grosso, e o produtor avalia replantar."),
+                ("Pesquisador explica por que a soja morre antes da hora em Mato Grosso", "Fungos de solo atacam a raiz da soja, e o produtor de Mato Grosso perde parte da safra."),
                 ("Morte súbita da soja avança em lavouras de Mato Grosso", "A doença reduz a produtividade da soja e preocupa produtores de Mato Grosso nesta safra."),
                 ("Dívidas rurais: como fica o crédito em Mato Grosso", "Projeto permite que herdeiros de produtor falecido renegociem dívidas de crédito rural em Mato Grosso."),
                 ("Seguro rural cobre falecimento do produtor e quita dívida em Mato Grosso", "O seguro rural paga o saldo do crédito em caso de morte do titular.")):

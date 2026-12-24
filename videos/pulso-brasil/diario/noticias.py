@@ -48,14 +48,21 @@ INSTITUCIONAL = re.compile(r"(?<!\w)(?:pr[eê]mios?|premia[cç][aã]o|posicionam
                            r"patrim[oô]nio|aposta|l[ií]deres|lideran[cç]a|produ[cç][aã]o industrial|petrobras)(?!\w)", re.I)
 
 # Morte de pessoa não é pauta do giro: em 24/12/2026 um obituário teve a maior nota do dia (tema insumo).
-# Perda de gado, morte súbita da soja e herdeiro ou seguro de produtor falecido são notícia e continuam entrando.
-_PESSOA = (r"(?:pioneir|empres[aá]ri|produtor|pecuarist|agricultor|fazendeir|fundador|presidente|engenheir|agr[oô]nom|"
-           r"pesquisador|trabalhador|funcion[aá]ri|motorist|caminhoneir|piloto|l[ií]der|ministr|governador|prefeit|"
-           r"deputad|senador)\w*")
-_GADO = r"(?:bois?|gado|vacas?|bezerr\w+|rebanhos?|anima(?:l|is)|novilh\w+|touros?|bovin\w+)(?!\w)"
+# Perda de gado ou de lavoura e dívida ou seguro de produtor falecido são notícia e continuam entrando.
+_PESSOA = (r"(?:(?:um|uma|o|a|os|as|dois|duas|tr[eê]s|\d+)\s+)?(?:ex-)?(?:(?:pioneir|empres[aá]ri|produtor|pecuarist|criador|"
+           r"agricultor|fazendeir|fundador|presidente|engenheir|agr[oô]nom|veterin[aá]ri|pesquisador|trabalhador|funcion[aá]ri|"
+           r"operador|tratorist|vaqueir|motorist|caminhoneir|piloto|l[ií]der|ministr|governador|prefeit|deputad|senador|pessoa)\w*|"
+           r"(?:homem|homens|mulher|mulheres|jovem|jovens|idos[oa]s?|crian[cç]as?|casal|pai|m[aã]e|filh[oa]s?)(?!\w))")
+_NO_CAMPO = (r"(?:bois?|boiada|gado|vacas?|bezerr\w+|rebanhos?|anima(?:l|is)|cabe[cç]as|novilh\w+|touros?|bovin\w+|"
+             r"lavouras?|plantas?|capim|past\w+|[ao]\s+(?:soja|milho|algod[aã]o))(?!\w)")
 _MORREU = r"(?<!\w)(?:morre|morreu|falece|faleceu)(?!\w)"
-MORTE_NO_TITULO = re.compile(rf"^(?:morre|morreu)\s+(?!(?:(?:o|a|um|uma)\s+)?{_GADO})|^(?:morte|falecimento)\s+d[aeo]s?\s+{_PESSOA}|"
-                             rf"(?<!\w)luto(?!\w)|(?<!\w){_PESSOA}(?:(?!(?<!\w){_GADO}).)*{_MORREU}", re.I)
+MORTE_NO_TITULO = re.compile("|".join((
+    rf"^(?:morre|morreu),?\s+(?!(?:(?:o|a|um|uma|mais|cerca|de|\d+)\s+)*{_NO_CAMPO})",  # Morre Fulano de Tal
+    rf"(?<!\w)(?:morre(?:u|m|ram)?|mat(?:a|ou|am|aram))\s+{_PESSOA}",  # Agro de MT: morre pioneiro; raio mata trabalhador
+    rf"^(?:morte|falecimento)\s+d[aeo]s?\s+{_PESSOA}",
+    r"(?<!\w)(?:luto|(?:um|uma|dois|duas|tr[eê]s|quatro|cinco|\d+)\s+(?:pessoas?\s+)?mort[oa]s?)(?!\w)",
+    rf"(?<!\w){_PESSOA}(?:(?!(?<!\w){_NO_CAMPO}).)*(?<!\w)(?:(?:morre|falece)(?:u|m|ram)?|perde(?:u|m|ram)?\s+a\s+vida|"
+    r"(?:[eé]|s[aã]o|foi|foram)\s+(?:mort|assassinad)[oa]s?|encontrad[oa]s?\s+mort[oa]s?)(?!\w)")), re.I)
 OBITUARIO = re.compile(rf"{_MORREU}[^.!?]{{0,90}}(?<!\w)aos \d{{1,3}} anos|(?<!\w)aos \d{{1,3}} anos[^.!?]{{0,60}}{_MORREU}|"
                        r"(?<!\w)(?:obitu[aá]rio|vel[oó]rio|sepultamento|nota de pesar)(?!\w)", re.I)
 
