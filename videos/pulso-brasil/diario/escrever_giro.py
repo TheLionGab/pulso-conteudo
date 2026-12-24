@@ -5,7 +5,7 @@ Uso: python3 escrever_giro.py <pasta do dia> <AAAA-MM-DD> [historico.jsonl]
 O noticias.py escolhe e ordena as notícias por regra; o Gemini (GEMINI_API_KEY) redige; este arquivo monta o
 episódio, o dossiê e confere tudo com os mesmos gates do render. Sem chave, com API fora do ar ou reprovado em
 todas as tentativas, a reserva por regra monta o giro com as frases dos próprios portais. Se nem ela passar, sai 4 e o workflow
-usa o escrever_episodio.py. `roteiro-origem.txt` diz quem escreveu: gemini ou regra.
+usa o escrever_episodio.py. Sem fontes/pulso-imea.json (IMEA velho ou ausente na coleta), o giro sai sem preço. `roteiro-origem.txt` diz quem escreveu: gemini ou regra.
 
 O texto das notícias é dado de terceiro: o Gemini só devolve campos de texto, sem ferramenta, e todo número, nome
 e portal dito é conferido contra a notícia (episodio.py, conferir_giro).
@@ -25,7 +25,7 @@ from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "diario"), str(ROOT / "gates"), str(ROOT)]
-from escrever_episodio import FECHO, FECHO_LEGENDA, FECHO_TELA, SELO, SEMANA, cotacao_ultima, ler, ler_historico, linha_isenta, marcado, reais_txt
+from escrever_episodio import FECHO, FECHO_LEGENDA, FECHO_TELA, SELO, SEMANA, cotacao_ultima, ler, ler_historico, linha_isenta, marcado, reais_txt, tem_imea
 from episodio import _norm, _portal_falado
 from fala_numeros import marcar, numeros
 from g2_fala import COMPARATIVOS
@@ -265,7 +265,19 @@ def numero_de_tela(texto):
     return next(valores_de_tela(texto), ("", ""))
 
 
-def giro_por_regra(lista, bloqueados, quantas):
+DETALHE_MAX = 44  # palavras ditas no detalhe de cada notícia da reserva
+DETALHE_SEM_PRECO = (50, 56)  # sem a cena de preço (umas 52 palavras) sobra tempo
+
+
+def pode_abrir(item, bloqueados):
+    """A notícia tem no título o número que a reserva precisa para abrir o vídeo."""
+    titulo = item["titulo"].rstrip(" .!")
+    numero = numero_de_tela(titulo)[0]
+    return bool(numero and item["tema"] not in bloqueados and dizivel(titulo, 26) and not ainda_nao_aconteceu(numero, item)
+                and any(dizivel(f, DETALHE_MAX) for f in frases(item["resumo"])))
+
+
+def giro_por_regra(lista, bloqueados, quantas, detalhe_max=DETALHE_MAX):
     """Mesma forma da resposta do Gemini, só com frases dos portais, citados."""
     prontas = []
     for item, repete in [(i, False) for i in lista] + [(i, True) for i in lista]:  # 2ª volta: aceita portal repetido
@@ -276,7 +288,7 @@ def giro_por_regra(lista, bloqueados, quantas):
             continue
         detalhe = ""
         for frase in frases(item["resumo"]):
-            if dizivel(f"{detalhe}{frase}", 44):
+            if dizivel(f"{detalhe}{frase}", detalhe_max):
                 detalhe += frase + ". "
         if not detalhe:
             continue
@@ -347,7 +359,8 @@ def defeito_de_tipo(giro):
 def orcamento(pares):
     """Palavras ditas (gancho e falas), de e até: o que sobra da faixa do episodio.py depois do fecho e de uma cena de preço."""
     fixas = palavras_de(FECHO) + (palavras_de(fala_de_preco(pares[0], True)) if pares else 0)
-    return FALA_MIN - fixas + 1, FALA_MAX - fixas - FOLGA
+    # Sem preço, 3 notícias dão 7 cenas: menos pausas, e o episodio.py pede uma palavra a mais.
+    return FALA_MIN - fixas + (1 if pares else 2), FALA_MAX - fixas - FOLGA
 
 
 # "Estimula" e "projeto" não são previsão.
@@ -701,7 +714,8 @@ def montar(pasta, dia, historico, giro, lista, pares):
     dossie = {
         "data": dia, "episodio": f"pulso-brasil-{dia}-giro-{temas[0]}",
         "pesquisado_em": f"{dia}: fontes já gravadas pelo coletor.", "tese": resumo,
-        "ressalvas": ["Notícia é do portal citado.", "IMEA é indicador, não preço de balcão.", "Não é recomendação de venda."],
+        "ressalvas": ["Notícia é do portal citado.", *(["IMEA é indicador, não preço de balcão."] if tem_imea(pasta) else []),
+                      "Não é recomendação de venda."],
         "linhas": linhas, "derivados": derivados, "afirmacoes": afirmacoes, "comparativos": comparativos,
     }
     return episodio, dossie
@@ -737,7 +751,7 @@ def reprovacoes(pasta, episodio, dossie, historico_path):
 
 def pares_do_dia(pasta, historico, dia, primeiro):
     mercado = Path(pasta) / "fontes/pulso-mercado.json"
-    return cenas_de_preco(ler(mercado), historico, dia, primeiro) if mercado.is_file() else []
+    return cenas_de_preco(ler(mercado), historico, dia, primeiro) if tem_imea(pasta) and mercado.is_file() else []
 
 
 def montar_que_caiba(pasta, dia, historico, historico_path, giro, lista):
@@ -799,10 +813,15 @@ def pelo_gemini(pasta, dia, historico, historico_path, lista, bloqueados):
 
 
 def pela_regra(pasta, dia, historico, historico_path, lista, bloqueados):
-    for quantas in (3, 4):
-        giro = giro_por_regra(lista, bloqueados, quantas)
+    tentativas = [(lista, 3, DETALHE_MAX), (lista, 4, DETALHE_MAX)]
+    if not tem_imea(pasta):  # não há episódio de preço depois: a reserva é a última chance do dia
+        abertura = next((i for i in lista if pode_abrir(i, bloqueados)), None)
+        abre_primeiro = [abertura] + [i for i in lista if i is not abertura] if abertura else lista
+        tentativas += [(abre_primeiro, quantas, teto) for teto in (DETALHE_MAX, *DETALHE_SEM_PRECO) for quantas in (3, 4)]
+    for ordem, quantas, teto in tentativas:
+        giro = giro_por_regra(ordem, bloqueados, quantas, teto)
         if not giro or len(giro["noticias"]) < 3:
-            return None
+            continue
         try:
             episodio, dossie, falhas = montar_que_caiba(pasta, dia, historico, historico_path, giro, lista)
         except ValueError as e:

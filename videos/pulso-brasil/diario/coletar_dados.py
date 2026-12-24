@@ -9,8 +9,10 @@ Grava em <pasta_do_dia>/fontes/:
   pulso-imea.json   IMEA soja e milho de MT na semana do último pregão, e as praças da soja nesse dia
                     (public.mercado_quotes do Supabase do Pulso, REST só leitura, service role).
   pulso-imea.sql    A mesma leitura em SQL e as URLs REST usadas, para quem revisar refazer.
+O IMEA para de publicar em recesso. Velho, ausente ou com um pregão só, ele fica fora: a coleta segue, o motivo vai
+para <pasta_do_dia>/sem-imea.txt, o giro sai sem preço e o episódio de preço não sai. Erro de leitura dele derruba.
 Fontes OPCIONAIS (mesmo banco do app e INMET), cada uma com o JSON e a consulta registrada ao lado. Ausente,
-vazia ou com erro, a fonte é pulada e a coleta segue; só PTAX e IMEA derrubam a coleta:
+vazia ou com erro, a fonte é pulada e a coleta segue; só a PTAX vazia deixa o dia sem episódio:
   pulso-mercado.json/.sql      public.mercado_quotes do último pregão: todas as culturas e papéis (imea, praça),
                                com o pregão anterior e o resumo das praças (média, maior, menor, distância à média).
   pulso-referencias.json/.sql  mercado.market_observations PUBLIC_PRICE: referências (DERAL e afins) e a faixa
@@ -53,7 +55,9 @@ PTAX = ("https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/"
         "CotacaoDolarPeriodo(dataInicial=@i,dataFinalCotacao=@f)")
 IDADE_MAX_DIAS = 4  # mesma janela do app (scripts/pulso-news/diario/constantes.mjs): sem dado velho
 JANELA_DIAS = 7  # semana do último pregão, inclusive (ex.: 16 a 23/11)
-ARQUIVOS = ("fontes/bcb-ptax.json", "fontes/pulso-imea.json", "fontes/pulso-imea.sql")
+ARQUIVOS = ("fontes/bcb-ptax.json",)
+ARQUIVOS_IMEA = ("fontes/pulso-imea.json", "fontes/pulso-imea.sql")  # só com IMEA novo: os dois ou nenhum
+SEM_IMEA = "sem-imea.txt"  # motivo de o IMEA ter ficado fora; na pasta do dia, não em fontes/
 # Fonte opcional: nome -> (dados, consulta registrada). Os dois arquivos existem juntos ou nenhum existe.
 OPCIONAIS = {
     "mercado": ("fontes/pulso-mercado.json", "fontes/pulso-mercado.sql"),
@@ -65,7 +69,7 @@ OPCIONAIS = {
     "portais": ("fontes/portais-agro.json", "fontes/portais-agro.consulta.txt"),
 }
 ARQUIVOS_OPCIONAIS = tuple(a for par in OPCIONAIS.values() for a in par)
-CONHECIDOS = frozenset(ARQUIVOS) | frozenset(ARQUIVOS_OPCIONAIS)
+CONHECIDOS = frozenset((*ARQUIVOS, *ARQUIVOS_IMEA, *ARQUIVOS_OPCIONAIS))
 LIMITE_LINHAS = 1000  # teto padrão do PostgREST do Supabase: resposta no teto pode estar cortada
 URL_INMET = "https://apiprevmet3.inmet.gov.br/avisos/ativos"
 TOTAL_MUNICIPIOS_MT = 142
@@ -74,6 +78,10 @@ SEVERIDADE_INMET = {6: "Perigo potencial", 7: "Perigo", 8: "Grande perigo"}
 
 class SemEpisodio(Exception):
     pass
+
+
+class SemImea(Exception):
+    """IMEA velho, ausente ou com um pregão só: nenhum preço dele entra no dia."""
 
 
 class SemFonte(Exception):
@@ -136,11 +144,11 @@ def coletar_imea(dia, base, chave, pasta):
     ultimo = ler(f"select=data_publicacao&{mt}&cultura=eq.soja&data_publicacao=lte.{dia}"
                  "&order=data_publicacao.desc&limit=1")
     if not ultimo:
-        raise SemEpisodio("IMEA sem nenhum pregão de soja até o dia")
+        raise SemImea("IMEA sem nenhum pregão de soja até o dia")
     data = str(ultimo[0]["data_publicacao"])[:10]
     idade = (dt.date.fromisoformat(dia) - dt.date.fromisoformat(data)).days
     if idade > IDADE_MAX_DIAS:
-        raise SemEpisodio(f"IMEA de {data} é velho demais para {dia} (mais de {IDADE_MAX_DIAS} dias)")
+        raise SemImea(f"IMEA de {data} é velho demais para {dia} (mais de {IDADE_MAX_DIAS} dias)")
     inicio = (dt.date.fromisoformat(data) - dt.timedelta(days=JANELA_DIAS)).isoformat()
 
     q_serie = (f"select=data_publicacao,cultura,valor&{mt}&cultura=in.(soja,milho)"
@@ -151,7 +159,7 @@ def coletar_imea(dia, base, chave, pasta):
     for l in ler(q_serie):
         imea[l["cultura"]][str(l["data_publicacao"])[:10]] = float(l["valor"])
     if len(imea["soja"]) < 2:
-        raise RuntimeError(f"IMEA soja com {len(imea['soja'])} pregão(ões) em {inicio}..{data}")
+        raise SemImea(f"IMEA soja com {len(imea['soja'])} pregão(ões) em {inicio}..{data}")  # a volta do recesso
     pracas = {l["localidade"]: float(l["valor"]) for l in ler(q_pracas)}
 
     sql = [
@@ -906,9 +914,9 @@ def arquivos_em_fontes(pasta):
 
 def pares_completos(nomes):
     """Cada fonte opcional tem os dois arquivos (dados e consulta) ou nenhum."""
-    for nome, (dados, consulta) in OPCIONAIS.items():
+    for nome, (dados, consulta) in (("imea", ARQUIVOS_IMEA), *OPCIONAIS.items()):
         if (dados in nomes) != (consulta in nomes):
-            raise RuntimeError(f"fonte opcional {nome} pela metade (dados e consulta andam juntos)")
+            raise RuntimeError(f"fonte {nome} pela metade (dados e consulta andam juntos)")
 
 
 def gravar_trava(pasta, trava):
@@ -917,7 +925,7 @@ def gravar_trava(pasta, trava):
     if extras:
         raise RuntimeError(f"fontes/ tem arquivo que a coleta não gravou: {', '.join(extras)}")
     pares_completos(presentes)
-    arquivos = [*ARQUIVOS, *(a for a in ARQUIVOS_OPCIONAIS if a in presentes)]
+    arquivos = [*ARQUIVOS, *(a for a in (*ARQUIVOS_IMEA, *ARQUIVOS_OPCIONAIS) if a in presentes)]
     trava.parent.mkdir(parents=True, exist_ok=True)
     trava.write_text("".join(f"{sha256(pasta / rel)}  {rel}\n" for rel in arquivos))
     return arquivos
@@ -969,21 +977,25 @@ def main(argv):
     sobras = [a for a in arquivos_em_fontes(pasta) if a not in CONHECIDOS]
     if sobras:  # coleta nova não herda arquivo de execução anterior
         raise RuntimeError(f"fontes/ já tem arquivo que não é da coleta: {', '.join(sobras)}")
-    for rel in ARQUIVOS_OPCIONAIS:  # opcional de execução anterior é velho: só entra o que esta coleta gravar
+    for rel in (*ARQUIVOS_IMEA, *ARQUIVOS_OPCIONAIS, SEM_IMEA):  # de execução anterior é velho: só entra o que esta coleta gravar
         (pasta / rel).unlink(missing_ok=True)
     try:
         coletar_ptax(dia, pasta / "fontes/bcb-ptax.json")
-        coletar_imea(dia, base, chave, pasta)
     except SemEpisodio as motivo:
         (pasta / "sem-episodio.txt").write_text(f"{motivo}\n")
         print(f"Sem episódio: {motivo}")
         return 3
+    try:
+        coletar_imea(dia, base, chave, pasta)
+        imea = json.loads((pasta / "fontes/pulso-imea.json").read_text())
+        estado_imea = (f"IMEA soja {sorted(imea['imea_mt']['soja'])[-1]}, {len(imea['imea_mt']['soja'])} pregões; "
+                       f"{len(imea[[k for k in imea if k.startswith('pracas_soja_')][0]])} praças")
+    except SemImea as motivo:
+        (pasta / SEM_IMEA).write_text(f"{motivo}\n", encoding="utf-8")
+        estado_imea = f"sem preço do IMEA: {motivo}"
     opcionais = coletar_opcionais(Contexto(dia, base, chave), pasta)
     gravar_trava(pasta, trava)
-    imea = json.loads((pasta / "fontes/pulso-imea.json").read_text())
-    print(f"coleta ok: {dia}; PTAX {len(json.loads((pasta / 'fontes/bcb-ptax.json').read_text())['value'])} dias; "
-          f"IMEA soja {sorted(imea['imea_mt']['soja'])[-1]}, {len(imea['imea_mt']['soja'])} pregões; "
-          f"{len(imea[[k for k in imea if k.startswith('pracas_soja_')][0]])} praças")
+    print(f"coleta ok: {dia}; PTAX {len(json.loads((pasta / 'fontes/bcb-ptax.json').read_text())['value'])} dias; {estado_imea}")
     for nome, estado in opcionais.items():
         print(f"fonte opcional {nome}: {estado}")
     return 0

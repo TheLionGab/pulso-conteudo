@@ -124,12 +124,13 @@ class Coleta(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'fontes/ já tem arquivo que não é da coleta'):
             self.coletar()
 
-    def test_imea_velho_ou_ausente_vira_sem_episodio_codigo_3(self):
+    def test_imea_velho_ou_ausente_fica_fora_e_a_coleta_segue(self):
         for imea_ate in ('2026-11-18', None):
-            self.assertEqual(self.coletar(imea_ate=imea_ate), 3)
-            self.assertTrue((self.pasta / 'sem-episodio.txt').is_file())
-            (self.pasta / 'sem-episodio.txt').unlink()
-        self.assertFalse(self.trava.exists())
+            self.assertEqual(self.coletar(imea_ate=imea_ate), 0)
+            self.assertFalse((self.pasta / 'sem-episodio.txt').exists())
+            self.assertIn('IMEA', (self.pasta / 'sem-imea.txt').read_text())
+            self.assertEqual([p.name for p in (self.pasta / 'fontes').glob('pulso-imea*')], [])
+            self.assertEqual(self.conferir(), 0)
 
     def test_sem_chave_falha(self):
         with mock.patch.dict('os.environ', {'SUPABASE_SERVICE_ROLE_KEY': ''}):
@@ -508,8 +509,11 @@ class FontesOpcionais(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'pela metade'):
             self.conferir()
 
-    def test_ptax_e_imea_continuam_obrigatorios(self):
-        self.assertEqual(self.coletar(completo(imea_ate=None)), 3)
+    def test_so_a_ptax_continua_obrigatoria(self):
+        self.assertEqual(self.coletar(completo(imea_ate=None)), 0)
+        with mock.patch(f'{__name__}.PTAX', b'{"value": []}'):
+            self.trava.unlink()
+            self.assertEqual(self.coletar(completo()), 3)
         self.assertFalse(self.trava.exists())
 
 
