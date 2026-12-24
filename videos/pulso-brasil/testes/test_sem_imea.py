@@ -220,6 +220,11 @@ class SemImea(unittest.TestCase):
         self.assertIn("O giro quebrou (código 124)", passou.stderr)
         self.assertNotIn("SEM_EPISODIO", ambiente)
 
+    def test_os_testes_rodam_em_pr_que_muda_so_o_workflow_diario(self):
+        """Os testes daqui leem o pulso-brasil-diario.yml: mudar só ele também tem de disparar o testes.yml."""
+        gatilhos = (giro.ROOT.parents[1] / ".github/workflows/testes.yml").read_text(encoding="utf-8").split("\npermissions:", 1)[0]
+        self.assertIn("- '.github/workflows/pulso-brasil-diario.yml'\n", gatilhos)
+
     def test_sem_tres_noticias_o_dia_fica_sem_episodio_com_o_motivo(self):
         self.assertEqual(self.coletar(quantas=2), 0)
         self.assertIsNone(self.escrever())
