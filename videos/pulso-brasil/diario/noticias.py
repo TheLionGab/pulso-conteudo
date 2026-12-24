@@ -47,6 +47,25 @@ INSTITUCIONAL = re.compile(r"(?<!\w)(?:pr[eê]mios?|premia[cç][aã]o|posicionam
                            r"posse|prestigia\w*|diretoria|primeira-dama|homenag\w+|solenidade|cerim[oô]nia|"
                            r"patrim[oô]nio|aposta|l[ií]deres|lideran[cç]a|produ[cç][aã]o industrial|petrobras)(?!\w)", re.I)
 
+# Morte de pessoa não é pauta do giro: em 24/12/2026 um obituário teve a maior nota do dia (tema insumo).
+# Perda de gado ou de lavoura e dívida ou seguro de produtor falecido são notícia e continuam entrando.
+_PESSOA = (r"(?:(?:um|uma|o|a|os|as|dois|duas|tr[eê]s|\d+)\s+)?(?:ex-)?(?:(?:pioneir|empres[aá]ri|produtor|pecuarist|criador|"
+           r"agricultor|fazendeir|fundador|presidente|engenheir|agr[oô]nom|veterin[aá]ri|pesquisador|trabalhador|funcion[aá]ri|"
+           r"operador|tratorist|vaqueir|motorist|caminhoneir|piloto|l[ií]der|ministr|governador|prefeit|deputad|senador|pessoa)\w*|"
+           r"(?:homem|homens|mulher|mulheres|jovem|jovens|idos[oa]s?|crian[cç]as?|casal|pai|m[aã]e|filh[oa]s?)(?!\w))")
+_NO_CAMPO = (r"(?:bois?|boiada|gado|vacas?|bezerr\w+|rebanhos?|anima(?:l|is)|cabe[cç]as|novilh\w+|touros?|bovin\w+|"
+             r"lavouras?|plantas?|capim|past\w+|[ao]\s+(?:soja|milho|algod[aã]o))(?!\w)")
+_MORREU = r"(?<!\w)(?:morre|morreu|falece|faleceu)(?!\w)"
+MORTE_NO_TITULO = re.compile("|".join((
+    rf"^(?:morre|morreu),?\s+(?!(?:(?:o|a|um|uma|mais|cerca|de|\d+)\s+)*{_NO_CAMPO})",  # Morre Fulano de Tal
+    rf"(?<!\w)(?:morre(?:u|m|ram)?|mat(?:a|ou|am|aram))\s+{_PESSOA}",  # Agro de MT: morre pioneiro; raio mata trabalhador
+    rf"^(?:morte|falecimento)\s+d[aeo]s?\s+{_PESSOA}",
+    r"(?<!\w)(?:luto|(?:um|uma|dois|duas|tr[eê]s|quatro|cinco|\d+)\s+(?:pessoas?\s+)?mort[oa]s?)(?!\w)",
+    rf"(?<!\w){_PESSOA}(?:(?!(?<!\w){_NO_CAMPO}).)*(?<!\w)(?:(?:morre|falece)(?:u|m|ram)?|perde(?:u|m|ram)?\s+a\s+vida|"
+    r"(?:[eé]|s[aã]o|foi|foram)\s+(?:mort|assassinad)[oa]s?|encontrad[oa]s?\s+mort[oa]s?)(?!\w)")), re.I)
+OBITUARIO = re.compile(rf"{_MORREU}[^.!?]{{0,90}}(?<!\w)aos \d{{1,3}} anos|(?<!\w)aos \d{{1,3}} anos[^.!?]{{0,60}}{_MORREU}|"
+                       r"(?<!\w)(?:obitu[aá]rio|vel[oó]rio|sepultamento|nota de pesar)(?!\w)", re.I)
+
 GENERICOS = ("safra", "mercado", "clima")  # só valem quando o título não cita produto, insumo, frete, crédito nem dólar
 
 
@@ -56,6 +75,10 @@ def tema_de(item):
         if achados:
             return min([a for a in achados if a[1] not in GENERICOS] or achados)[1]
     return None
+
+
+def morte_de_pessoa(item):
+    return bool(MORTE_NO_TITULO.search(item["titulo"]) or OBITUARIO.search(f"{item['titulo']}. {item['resumo']}"))
 
 
 def palavras(titulo):
@@ -127,7 +150,7 @@ def candidatas(pasta, dia, historico):
         except ValueError:
             continue
         tema = tema_de(item)
-        if not 0 <= idade <= IDADE_MAX or not tema:
+        if not 0 <= idade <= IDADE_MAX or not tema or morte_de_pessoa(item):
             continue
         if item["url"] in urls or any(parecidos(item["titulo"], t) for t in titulos):
             continue

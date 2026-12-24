@@ -104,6 +104,7 @@ Hoje é {semana}, {dia}. Escolha {quantas} notícias da lista e redija.
 ESCOLHA
 - Escolha pelo que mexe no bolso ou na decisão dele nesta semana: preço, venda, exportação, crédito, insumo, frete, safra
   em Mato Grosso. Entre duas parecidas, fique com a que fala de Mato Grosso.
+- Nunca escolha notícia de morte de pessoa, de acidente com vítima ou de homenagem a alguém.
 - Temas diferentes: nunca duas notícias com o mesmo `tema`.
 - Portais diferentes: uma notícia de cada `portal`; repita um portal só se não houver outra boa.
 - A 1ª é a mais forte do dia, precisa ter número no texto e NÃO pode ser destes temas, que abriram os últimos dias: {bloqueados}.
