@@ -1,13 +1,14 @@
 name: Testes do molde
 
-# Unittest e render de fumaça de videos/pulso-brasil, em PR que mexe no molde. Sem segredo, sem Claude,
-# sem voz e sem publicar: não é o diário (pulso-brasil-diario.yml).
+# Unittest e render de fumaça de videos/pulso-brasil, em PR que mexe no molde ou no workflow diário (há teste que
+# roda um passo dele). Sem segredo, sem Claude, sem voz e sem publicar: não é o diário (pulso-brasil-diario.yml).
 
 on:
   pull_request:
     paths:
       - 'videos/pulso-brasil/**'
       - '.github/workflows/testes.yml'
+      - '.github/workflows/pulso-brasil-diario.yml'
 
 permissions:
   contents: read
