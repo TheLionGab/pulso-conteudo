@@ -30,6 +30,10 @@ comando imprime o MP4 em `$TMPDIR/pulso-brasil.*/out/`, junto com capa, manifest
   `python3 -I gates/g1_dossie.py <pasta> --travar`. O pipeline reprova
   cópia sem trava, e `numeros_chave` fora do dossiê provado.
 - `PULSO_ACERVO` altera a raiz do iCloud `Pulso-Videos-Arquivo`.
+- Take novo: copie para `fundos-omni/` do acervo do iCloud, envie o mesmo arquivo ao bucket privado `pulso-acervo` no
+  mesmo caminho (`supabase storage cp … ss:///pulso-acervo/fundos-omni/<nome>.mp4 --linked --experimental`) e só
+  então inclua em `assets/manifest.json`, `config/clipes.json` (se mostra cultura) e `CLIPES`. Sem o arquivo no
+  bucket, o workflow para no passo do acervo.
   `assets/obter.sh <public>` recupera a trilha e os clipes do manifesto.
   A síntese usa o cache em `PULSO_CACHE_VOZ` (padrão
   `~/Library/Caches/Pulso-Brasil/voz`). Voz oficial: ElevenLabs
@@ -38,14 +42,28 @@ comando imprime o MP4 em `$TMPDIR/pulso-brasil.*/out/`, junto com capa, manifest
   novos (padrão 2500). Nunca troca de voz.
 
 Diário na nuvem: `.github/workflows/pulso-brasil-diario.yml` roda o mesmo
-`pulso-brasil.sh` no GitHub Actions (dados por `diario/coletar_dados.py`, o
-Claude só escreve `episodio.json` e `dossie.json`, acervo do bucket privado
+`pulso-brasil.sh` no GitHub Actions (dados por `diario/coletar_dados.py`, acervo do bucket privado
 `pulso-acervo` por `assets/baixar_acervo.py`, modelo sherpa-onnx do release do
-k2-fsa). Agenda: **05:30 Cuiabá** (publicar automático com `PULSO_PUBLICAR_AGENDADO=true`).
-Push no app: **06:00 Cuiabá** (`push-pulso-news-diario`, Pulso-Do-Campo). Reserva no Mac:
-`~/bin/lion-pulso-manha-diario` + `com.lion.pulso-manha-diario.plist` (05:30 e 06:00).
-`diario/agendado.sh` (Mac, 13:30) só prepara rascunho local para revisão.
+k2-fsa). Agenda: **04:40 e, de reserva, 05:20 Cuiabá** (publicar automático com `PULSO_PUBLICAR_AGENDADO=true`).
+O Supabase do app também dispara o workflow às 04:40 e 05:15 (`pulso-brasil-disparo` e `pulso-brasil-disparo-reserva`, em
+`supabase/manual/pulso-brasil-disparo-cron.sql` do Pulso-Do-Campo), porque o schedule do GitHub atrasa.
+Alerta às **05:45**: sem episódio publicado no dia, ou sem pedido de disparo, os admins do app recebem push às 05:50
+(`supabase/alerta-ausencia-cron.sql`, nesta pasta).
+Push no app: cron de hora em hora, das 06:00 às 15:00 (`push-pulso-news-diario`, Pulso-Do-Campo). Reserva no Mac:
+`~/bin/lion-pulso-manha-diario` + `com.lion.pulso-manha-diario.plist` (05:10 e 05:40).
+
+Roteiro diário: `diario/escrever_giro.py <pasta> <AAAA-MM-DD> [historico.jsonl]`, o giro do dia (`DESIGN.md`, "Giro
+do dia"). `diario/coletar_dados.py` lê os feeds dos portais (`FEEDS_PORTAIS`) e, quando o resumo do feed é curto, o começo
+da própria matéria. `diario/noticias.py` escolhe as notícias de `fontes/portais-agro.json` por regra (relevância para MT,
+até 4 por portal, sem repetir em 7 dias); o Gemini redige (`GEMINI_API_KEY`) e os gates do render conferem, com até 9 tentativas; sem
+Gemini, a reserva monta com as frases dos portais, citados; sem 3 temas bons no dia sai 4 e o workflow usa
+`diario/escrever_episodio.py` (episódio de preço). `roteiro-origem.txt` diz quem escreveu, e o workflow abre issue
+quando não foi o Gemini. As instruções de redação são o `PROMPT` do script.
+O diário local do Mac (`agendado.sh`, 13:30) foi excluído em 01/12/2026; o diário roda só no workflow.
+Visual: `DESIGN.md` nesta pasta, com os vídeos aprovados em `referencia/aprovados.jpg`.
 `exemplos/2026-11-24-dolar-soja/` é o episódio-exemplo (forma e prova do workflow).
 
 Verificação offline: `python3 -m unittest discover -s testes -v`.
 Com as dependências Node instaladas: `cd video && npx tsc --noEmit`.
+Teste visual: `python3 testes/visual.py` renderiza cenas reais sobre filmagem branca e mede contraste, tamanho do número,
+faixa da legenda e entrada do preço com a voz. `--props <props.json> --public <video/public>` mede um render já feito.

@@ -2,12 +2,29 @@
   "_nota": "Cultura que aparece em cada clipe de cenas/. Clipe com cultura só entra em episódio cujo tema ou título cita essa cultura (milho num episódio de soja reprova). Clipe fora desta lista é neutro (porto, estrada, silos, chuva, campo).",
   "cultura": {
     "cena09_plantio_soja": "soja",
+    "soja01_fileiras": "soja",
+    "soja02_amanhecer": "soja",
     "soja03_vagens": "soja",
+    "chuva01_lavoura": "soja",
+    "cena_ceu_tempestade": "soja",
+    "cena14_chuva_lavoura": "soja",
     "graos02_moega": "soja",
     "silos03_interior": "soja",
+    "take_soja_chuva_folhas": "soja",
+    "take_soja_colheita_sol": "soja",
+    "take_soja_vagens_contraluz": "soja",
+    "take_lavoura_por_do_sol": "soja",
+    "take_temporal_lavoura": "soja",
+    "take_milho_barba": "milho",
+    "cena01_amanhecer": "milho",
+    "cena02_colheitadeira": "milho",
     "cena06_graos": "milho",
+    "cena07_espigas": "milho",
     "graos03_mao": "milho",
     "milho02_lavoura": "milho",
-    "milho03_colheita": "milho"
+    "milho03_colheita": "milho",
+    "cena_gado_nelore_pasto": "boi",
+    "cena11_boi": "boi",
+    "cena_gado_curral": "boi"
   }
 }

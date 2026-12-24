@@ -4,7 +4,7 @@ Uso: python3 -I g4_manifesto.py <pasta_episodio> <video.mp4> <capa.jpg>
 Reprova (código 1, sem gravar) se: vídeo não for h264 1080x1920 com áudio aac; duração diferir
 da timeline em mais de 0,5 s; `ffmpeg -f null` acusar erro de decodificação; loudness integrado
 fora de -14 ± 1 LUFS ou pico acima de -1 dBTP; capa não for jpeg 1080x1920.
-Também exige 30 fps, 30–60 s, fecho_app, legenda e a voz canônica.
+Também exige 30 fps, a faixa de duração do g_forma (60–90 s desde 04/12/2026), fecho_app, legenda e a voz canônica.
 """
 import datetime, hashlib, json, os, re, subprocess, sys
 

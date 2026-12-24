@@ -2,30 +2,33 @@ name: Pulso Brasil diário
 
 # Vídeo diário do Pulso Brasil inteiro na nuvem, sem o Mac, com os mesmos gates do molde
 # (videos/pulso-brasil: G1 dossiê, G2 fala, G3 ASR, G4 manifesto, G5 publicar.mjs em dry-run).
-# Fluxo: dados por script (PTAX e IMEA, diario/coletar_dados.py) -> o Claude escreve episodio.json e
-# dossie.json (diario/pauta.md, ferramentas restritas) -> trava as fontes -> render -> artifact.
+# Fluxo: dados por script (PTAX, IMEA e portais, diario/coletar_dados.py) -> diario/escrever_giro.py escolhe as
+# notícias por regra e o Gemini redige episodio.json e dossie.json (sem ferramenta, só texto) -> trava as fontes ->
+# render -> artifact. Gemini fora do ar ou reprovado: a reserva por regra do mesmo script; sem 3 notícias boas no
+# dia: diario/escrever_episodio.py (episódio de preço). Roteiro que não é do Gemini abre alerta (issue).
 # Publicar no app só com publicar=true E gates verdes, pelo publicar.mjs da origin/main do app.
 #
 # Gatilhos (sem pull_request: segredo de produção e crédito de voz não rodam por push de branch):
 #   workflow_dispatch  dia (AAAA-MM-DD, padrão hoje em Cuiabá), publicar (padrão false), exemplo
 #                      (padrão false; usa videos/pulso-brasil/exemplos/2026-11-24-dolar-soja, nunca publica).
-#   schedule           todo dia às 05:30 em Cuiabá (antes do push News 06:00). O agendado só publica
-#                      com a variável do repositório PULSO_PUBLICAR_AGENDADO=true; sem ela gera, confere e
-#                      guarda o artifact.
+#   schedule           todo dia às 04:40 e, de reserva, às 05:20 em Cuiabá (crons 40 8 e 20 9): o push News
+#                      sai às 06:00 e o vídeo leva até 17 min. Com o dia já feito, a reserva não refaz nada. O
+#                      agendado só publica com a variável do repositório PULSO_PUBLICAR_AGENDADO=true; sem ela
+#                      gera, confere e guarda o artifact.
 #
 # Tudo só roda na main (github.ref) e os jobs com segredo de produção usam o ambiente `producao`
 # (deployment branch policy: só main). Idempotência: grupo de concorrência único, historico.jsonl com o dia
-# = já feito (sem Claude, sem voz, sem publicar) e consulta ao catálogo do app antes de publicar.
+# = já feito (sem roteiro, sem voz, sem publicar) e consulta ao catálogo do app antes de publicar.
 #
 # Segredos (só nomes), TODOS do ambiente `producao` e só em jobs com `environment: producao` (gerar e publicar;
-# contexto e alerta não usam nenhum): ANTHROPIC_API_KEY (só no passo que executa o Claude), ELEVENLABS_API_KEY (só
-# no render), SUPABASE_SERVICE_ROLE_KEY (coleta, acervo, publicação e a cifra do pacote privado), APP_REPO_TOKEN
-# (só leitura de Contents do privado TheLionGab/Pulso-Do-Campo, nos checkouts do app). Nenhum é impresso; cada passo
+# contexto e alerta não usam nenhum), menos GEMINI_API_KEY, que é do repositório (só no passo do giro):
+# ELEVENLABS_API_KEY (só no render), SUPABASE_SERVICE_ROLE_KEY (coleta, acervo, publicação e a cifra do pacote
+# privado), APP_REPO_TOKEN (só leitura de Contents do privado TheLionGab/Pulso-Do-Campo, nos checkouts do app). Nenhum é impresso; cada passo
 # recebe só o que usa.
 # Artifact (público: o repo é público): só out/pulso-brasil.mp4, capa.jpg, ep.json, legenda-instagram.txt,
 # manifesto.json, o trecho final dos logs sem chaves e o pacote privado CIFRADO (dossie.json e episodio.json, que
 # o job publicar precisa; a senha é a service role do ambiente). Nada de fontes/ nem dado bruto de consulta.
-# O log de um passo também é público: o do Claude só mostra o fim, redigido.
+# O log de um passo também é público: o do giro só mostra o fim, redigido.
 # Permissões: contents: read em tudo; contents: write só no job que anexa a linha ao historico.jsonl;
 # issues: write só no job do alerta.
 
@@ -42,13 +45,14 @@ on:
         type: boolean
         default: false
       exemplo:
-        description: 'Usar o episódio-exemplo de 2026-11-24 (sem Claude, nunca publica)'
+        description: 'Usar o episódio-exemplo de 2026-11-24 (sem Gemini, nunca publica)'
         required: false
         type: boolean
         default: false
   schedule:
-    # 09:45 UTC = 05:45 Cuiabá — folga pro atraso do schedule GHA; episódio antes do push 06:00.
-    - cron: '45 9 * * *'
+    # 04:40 e 05:20 em Cuiabá: folga para o atraso do schedule do GitHub e para uma segunda tentativa antes do push das 06:00.
+    - cron: '40 8 * * *'
+    - cron: '20 9 * * *'
 
 permissions:
   contents: read
@@ -78,8 +82,10 @@ jobs:
       fazer: ${{ steps.contexto.outputs.fazer }}
       artefato: ${{ steps.contexto.outputs.artefato }}
     steps:
+      # main de agora, não a do disparo: o run que esperou na fila precisa ver o histórico que o anterior gravou.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: main
           persist-credentials: false
 
       - name: Contexto (dia, modo, publicar, já feito?)
@@ -118,7 +124,7 @@ jobs:
           echo "dia=$dia modo=$modo publicar=$publicar fazer=$fazer"
           if [ "$fazer" = false ]; then
             echo "## Pulso Brasil $dia: já feito" >> "$GITHUB_STEP_SUMMARY"
-            echo "O historico.jsonl já tem o dia $dia; nada foi gerado nem publicado (sem Claude, sem voz)." >> "$GITHUB_STEP_SUMMARY"
+            echo "O historico.jsonl já tem o dia $dia; nada foi gerado nem publicado (sem voz)." >> "$GITHUB_STEP_SUMMARY"
           fi
 
   gerar:
@@ -130,6 +136,7 @@ jobs:
     timeout-minutes: 45
     outputs:
       pronto: ${{ steps.pronto.outputs.pronto }}
+      origem: ${{ steps.roteiro.outputs.origem }}
     env:
       DIA: ${{ needs.contexto.outputs.dia }}
       MODO: ${{ needs.contexto.outputs.modo }}
@@ -153,7 +160,7 @@ jobs:
           fi
           {
             echo "PASTA=$pasta"; echo "LOGS=$RUNNER_TEMP/logs"
-            echo "TRAVA=$RUNNER_TEMP/trava/coleta.sha256"   # fora da PASTA, onde o Claude escreve
+            echo "TRAVA=$RUNNER_TEMP/trava/coleta.sha256"   # fora da PASTA, onde o roteiro é escrito
             echo "PULSO_MODELOS=$RUNNER_TEMP/pulso-modelos"; echo "PULSO_ACERVO=$RUNNER_TEMP/pulso-acervo"
             echo "PULSO_CACHE_VOZ=$RUNNER_TEMP/pulso-voz"; echo "PULSO_HISTORICO=$historico"
           } >> "$GITHUB_ENV"
@@ -163,13 +170,11 @@ jobs:
           S_ELEVEN: ${{ secrets.ELEVENLABS_API_KEY }}
           S_SUPABASE: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           S_APP: ${{ secrets.APP_REPO_TOKEN }}
-          S_ANTHROPIC: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           faltam=""
           [ -n "$S_ELEVEN" ] || faltam="$faltam ELEVENLABS_API_KEY"
           [ -n "$S_SUPABASE" ] || faltam="$faltam SUPABASE_SERVICE_ROLE_KEY"
           [ -n "$S_APP" ] || faltam="$faltam APP_REPO_TOKEN"
-          if [ "$MODO" = real ] && [ -z "$S_ANTHROPIC" ]; then faltam="$faltam ANTHROPIC_API_KEY"; fi
           [ -z "$faltam" ] || { echo "FALTA_SEGREDO:$faltam" >&2; exit 2; }
 
       - name: App Pulso (só leitura, origin/main para o G5)
@@ -275,7 +280,7 @@ jobs:
           key: pulso-voz-${{ github.run_id }}-${{ needs.contexto.outputs.modo }}
           restore-keys: pulso-voz-
 
-      - name: Episódio-exemplo (modo exemplo, sem Claude)
+      - name: Episódio-exemplo (modo exemplo, sem Gemini)
         if: env.MODO == 'exemplo'
         run: |
           set -euo pipefail
@@ -299,45 +304,40 @@ jobs:
             exit "$codigo"
           fi
 
-      - name: Instalar o Claude Code (sem segredos neste passo)
+      - name: Giro do dia (Gemini redige; reserva por regra)
+        id: giro
         if: env.MODO == 'real' && env.SEM_EPISODIO != '1'
-        run: |
-          set -euo pipefail
-          npm install -g --prefix "$RUNNER_TEMP/claude" @anthropic-ai/claude-code@2.1.331
-          "$RUNNER_TEMP/claude/bin/claude" --version
-
-      - name: Claude escreve episodio.json e dossie.json (ferramentas restritas)
-        if: env.MODO == 'real' && env.SEM_EPISODIO != '1'
-        timeout-minutes: 20
+        timeout-minutes: 15
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          DISABLE_TELEMETRY: '1'
-          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1'
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
-          set -euo pipefail
-          prompt="$(cat "$RAIZ/diario/pauta.md")
-
-          Dia: $DIA
-          Pasta: $PASTA
-          Molde: $RAIZ"
-          # Mesmas ferramentas do agendado.sh: leitura no molde e na pasta do dia, escrita só na pasta do dia,
-          # e o episodio.py. Sem rede, sem banco, sem outro Bash.
-          # A saída do modelo vai só para arquivo: o log do passo é público e ela pode citar dado da consulta.
-          # Mostra apenas o fim, sem chaves (e se o Claude falhar, o passo falha depois de mostrar esse fim).
+          set -uo pipefail
+          # O log do passo é público: mostra só o fim, redigido. A chave só existe neste passo, que só roda o giro.
           set +e
-          "$RUNNER_TEMP/claude/bin/claude" -p "$prompt" \
-            --add-dir "$RAIZ" --max-turns 60 \
-            --allowedTools "Read(/$RAIZ/**)" "Read(/$PASTA/**)" \
-              "Glob(/$RAIZ/**)" "Glob(/$PASTA/**)" "Grep(/$RAIZ/**)" "Grep(/$PASTA/**)" \
-              "Write(/$PASTA/**)" "Edit(/$PASTA/**)" \
-              "Bash(python3 $RAIZ/episodio.py:*)" > "$LOGS/claude.log" 2>&1
+          timeout 720 python -I "$RAIZ/diario/escrever_giro.py" "$PASTA" "$DIA" "$PULSO_HISTORICO" > "$LOGS/roteiro.log" 2>&1
           codigo=$?
           set -e
-          echo "--- fim da saída do Claude (saída $codigo, últimas 20 linhas, sem chaves) ---"
-          tail -n 20 "$LOGS/claude.log" | bash "$RAIZ/diario/redigir.sh"
-          [ "$codigo" -eq 0 ] || exit "$codigo"
-          # PTAX e IMEA do script não podem ter sido mexidos e fontes/ não pode ter ganhado arquivo do modelo.
-          python -I "$RAIZ/diario/coletar_dados.py" --conferir "$PASTA" --trava "$TRAVA" 2>&1 | tee -a "$LOGS/claude.log"
+          tail -n 20 "$LOGS/roteiro.log" | bash "$RAIZ/diario/redigir.sh"
+          echo "codigo=$codigo" >> "$GITHUB_OUTPUT"
+
+      - name: Roteiro do dia (giro pronto ou episódio de preço) e conferência das fontes
+        id: roteiro
+        if: env.MODO == 'real' && env.SEM_EPISODIO != '1'
+        env:
+          CODIGO_GIRO: ${{ steps.giro.outputs.codigo }}
+        run: |
+          set -euo pipefail
+          if [ "$CODIGO_GIRO" = 0 ]; then
+            origem="$(grep -xE 'gemini|regra' "$PASTA/roteiro-origem.txt")"
+          else
+            echo "Giro saiu ${CODIGO_GIRO:-sem código}; diario/escrever_episodio.py assume com o episódio de preço." | tee -a "$LOGS/roteiro.log"
+            python -I "$RAIZ/diario/escrever_episodio.py" "$PASTA" "$DIA" "$PULSO_HISTORICO" 2>&1 | tee -a "$LOGS/roteiro.log"
+            origem=preco
+          fi
+          echo "origem=$origem" >> "$GITHUB_OUTPUT"
+          echo "ORIGEM=$origem" >> "$GITHUB_ENV"
+          # O que o script coletou não pode ter sido mexido e fontes/ não pode ter ganhado arquivo.
+          python -I "$RAIZ/diario/coletar_dados.py" --conferir "$PASTA" --trava "$TRAVA" 2>&1 | tee -a "$LOGS/roteiro.log"
           if [ -f "$PASTA/sem-episodio.txt" ]; then
             echo "SEM_EPISODIO=1" >> "$GITHUB_ENV"
             echo "Sem episódio: $(cat "$PASTA/sem-episodio.txt")"
@@ -348,10 +348,10 @@ jobs:
         run: |
           set -euo pipefail
           test -f "$PASTA/episodio.json" && test -f "$PASTA/dossie.json" ||
-            { echo "O Claude não gerou episodio.json e dossie.json" >&2; exit 1; }
+            { echo "O roteiro não gerou episodio.json e dossie.json" >&2; exit 1; }
           # Sem -I: o episodio.py importa audio/ da própria pasta (igual ao pulso-brasil.sh).
           python "$RAIZ/episodio.py" "$PASTA/episodio.json"
-          # O que o modelo escreveu tem de ser do dia pedido (data do episódio e do dossiê, id do dossiê).
+          # O que foi escrito tem de ser do dia pedido (data do episódio e do dossiê, id do dossiê).
           python -I "$RAIZ/diario/conferir_episodio.py" "$DIA" "$PASTA"
           grep -q fontes_sha256 "$PASTA/dossie.json" || python -I "$RAIZ/gates/g1_dossie.py" "$PASTA" --travar
 
@@ -416,7 +416,7 @@ jobs:
             done
           fi
           # Sem fontes/, sem dossie/episodio em claro, sem log inteiro: só o fim, sem chaves.
-          for par in coleta:80 render:80 claude:30; do
+          for par in coleta:80 render:80 roteiro:30; do
             if [ -f "$LOGS/${par%%:*}.log" ]; then
               tail -n "${par##*:}" "$LOGS/${par%%:*}.log" | bash "$RAIZ/diario/redigir.sh" > "$dest/logs/${par%%:*}.log"
             fi
@@ -429,6 +429,7 @@ jobs:
         run: |
           {
             echo "## Pulso Brasil $DIA (modo $MODO)"
+            if [ -n "${ORIGEM:-}" ]; then echo "Roteiro: $ORIGEM (gemini = normal; regra ou preco = reserva)"; fi
             if [ "${SEM_EPISODIO:-}" = 1 ]; then echo "Sem episódio hoje: $(cat "$PASTA/sem-episodio.txt")"; fi
             if [ -f "$LOGS/render.log" ]; then
               echo '### Gates'; echo '```'
@@ -585,7 +586,7 @@ jobs:
   alerta:
     name: alerta (issue)
     needs: [contexto, gerar, publicar]
-    if: always() && (contains(fromJSON('["failure","cancelled"]'), needs.contexto.result) || contains(fromJSON('["failure","cancelled"]'), needs.gerar.result) || contains(fromJSON('["failure","cancelled"]'), needs.publicar.result))
+    if: always() && (contains(fromJSON('["failure","cancelled"]'), needs.contexto.result) || contains(fromJSON('["failure","cancelled"]'), needs.gerar.result) || contains(fromJSON('["failure","cancelled"]'), needs.publicar.result) || contains(fromJSON('["regra","preco"]'), needs.gerar.outputs.origem))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -614,10 +615,11 @@ jobs:
           GERAR: ${{ needs.gerar.result }}
           PUBLICAR: ${{ needs.publicar.result }}
           PUBLICADO: ${{ needs.publicar.outputs.publicado }}
+          ORIGEM: ${{ needs.gerar.outputs.origem }}
         run: |
           set -euo pipefail
           log=""
-          for f in coleta.log claude.log render.log; do  # o último que existir é a etapa em que parou
+          for f in coleta.log roteiro.log render.log; do  # o último que existir é a etapa em que parou
             if [ -f "$RUNNER_TEMP/artefato/logs/$f" ]; then log="$(tail -n 12 "$RUNNER_TEMP/artefato/logs/$f" | bash videos/pulso-brasil/diario/redigir.sh)"; fi
           done
           if [ "$CONTEXTO" = failure ] || [ "$CONTEXTO" = cancelled ]; then
@@ -628,6 +630,10 @@ jobs:
             else
               estado="A publicação pode ter ocorrido (o job de publicar falhou ou foi cancelado): confira o app e o historico.jsonl antes de rodar de novo."
             fi
+          elif [ "$GERAR" = success ]; then
+            # O vídeo saiu, mas sem o Gemini: avisa no dia, em vez de semanas de reserva sem ninguém ver.
+            estado="O vídeo saiu (publicado: ${PUBLICADO:-não}), mas o roteiro foi da reserva ($ORIGEM), não do Gemini. Veja no log o motivo: chave, cota ou texto reprovado."
+            log="$(tail -n 12 "$RUNNER_TEMP/artefato/logs/roteiro.log" 2>/dev/null | bash videos/pulso-brasil/diario/redigir.sh || true)"
           else
             estado="Nada foi publicado: o vídeo não passou da geração (job gerar: $GERAR)."
           fi
