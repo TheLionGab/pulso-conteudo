@@ -14,7 +14,7 @@ Um produto só: o **Pulso Brasil**, vídeo diário que entra no app Pulso do Cam
 | Disparo pelo Supabase | crons `pulso-brasil-disparo` e `pulso-brasil-disparo-reserva` no Supabase do app | 04:40 e 05:15 |
 | Alerta de ausência | `videos/pulso-brasil/supabase/alerta-ausencia-cron.sql` (push aos admins do app) | 05:45 |
 | Disparo de reserva no Mac | `~/bin/lion-pulso-manha-diario` (launchd `com.lion.pulso-manha-diario`) | 05:10 e 05:40 |
-| Publicar no app | `scripts/pulso-news/publicar.mjs` da `main` do Pulso-Do-Campo | o workflow, com gates verdes |
+| Publicar no app | `scripts/pulso-news/publicar.mjs` do Pulso-Do-Campo; na nuvem, a versão fixada em `videos/pulso-brasil/assets/publicador.json` | o workflow, com gates verdes |
 | Push do episódio | cron `push-pulso-news-diario` no Supabase do app | cron de hora em hora, das 06:00 às 15:00 |
 | Semanal | `tools/pulso-semanal/` (launchd `com.lion.pulso-news-semanal`) | domingo |
 
