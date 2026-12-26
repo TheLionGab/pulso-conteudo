@@ -34,6 +34,10 @@ comando imprime o MP4 em `$TMPDIR/pulso-brasil.*/out/`, junto com capa, manifest
   mesmo caminho (`supabase storage cp … ss:///pulso-acervo/fundos-omni/<nome>.mp4 --linked --experimental`) e só
   então inclua em `assets/manifest.json`, `config/clipes.json` (se mostra cultura) e `CLIPES`. Sem o arquivo no
   bucket, o workflow para no passo do acervo.
+- Publicador do app na nuvem: o workflow lê `publicar.mjs` e `frescor.mjs` do bucket `pulso-acervo`, pasta
+  `publicador/`, com o sha256 de `assets/publicador.json` (`diario/obter_publicador.py`), sem chave do GitHub. Mudou um
+  deles na `main` do Pulso-Do-Campo: envie a versão nova como `publicador/<nome>-<12 primeiros do sha256>.mjs`
+  (`supabase storage cp`, como no take novo) e troque o item do JSON na mesma PR. No Mac, vale a `origin/main` local.
   `assets/obter.sh <public>` recupera a trilha e os clipes do manifesto.
   A síntese usa o cache em `PULSO_CACHE_VOZ` (padrão
   `~/Library/Caches/Pulso-Brasil/voz`). Voz oficial: ElevenLabs

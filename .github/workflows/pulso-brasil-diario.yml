@@ -7,7 +7,7 @@ name: Pulso Brasil diário
 # render -> artifact. Gemini fora do ar ou reprovado: a reserva por regra do mesmo script; sem 3 notícias boas no
 # dia: diario/escrever_episodio.py (episódio de preço). Roteiro que não é do Gemini abre alerta (issue).
 # IMEA velho ou ausente: o giro sai sem preço; o episódio de preço não sai, e o motivo vai para sem-episodio.txt.
-# Publicar no app só com publicar=true E gates verdes, pelo publicar.mjs da origin/main do app.
+# Publicar no app só com publicar=true E gates verdes, pelo publicar.mjs do app (versão fixada em publicador.json).
 #
 # Gatilhos (sem pull_request: segredo de produção e crédito de voz não rodam por push de branch):
 #   workflow_dispatch  dia (AAAA-MM-DD, padrão hoje em Cuiabá), publicar (padrão false), exemplo
@@ -24,8 +24,9 @@ name: Pulso Brasil diário
 # Segredos (só nomes), TODOS do ambiente `producao` e só em jobs com `environment: producao` (gerar e publicar;
 # contexto e alerta não usam nenhum), menos GEMINI_API_KEY, que é do repositório (só no passo do giro):
 # ELEVENLABS_API_KEY (só no render), SUPABASE_SERVICE_ROLE_KEY (coleta, acervo, publicação e a cifra do pacote
-# privado), APP_REPO_TOKEN (só leitura de Contents do privado TheLionGab/Pulso-Do-Campo, nos checkouts do app). Nenhum é impresso; cada passo
-# recebe só o que usa.
+# privado e o publicador do app). Nenhum é impresso; cada passo recebe só o que usa.
+# O publicador do app (publicar.mjs e frescor.mjs, do repositório privado) vem do bucket pulso-acervo com o sha256 de
+# videos/pulso-brasil/assets/publicador.json (diario/obter_publicador.py): nenhuma chave do GitHub que vença.
 # Artifact (público: o repo é público): só out/pulso-brasil.mp4, capa.jpg, ep.json, legenda-instagram.txt,
 # manifesto.json, o trecho final dos logs sem chaves e o pacote privado CIFRADO (dossie.json e episodio.json, que
 # o job publicar precisa; a senha é a service role do ambiente). Nada de fontes/ nem dado bruto de consulta.
@@ -170,37 +171,16 @@ jobs:
         env:
           S_ELEVEN: ${{ secrets.ELEVENLABS_API_KEY }}
           S_SUPABASE: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          S_APP: ${{ secrets.APP_REPO_TOKEN }}
         run: |
           faltam=""
           [ -n "$S_ELEVEN" ] || faltam="$faltam ELEVENLABS_API_KEY"
           [ -n "$S_SUPABASE" ] || faltam="$faltam SUPABASE_SERVICE_ROLE_KEY"
-          [ -n "$S_APP" ] || faltam="$faltam APP_REPO_TOKEN"
           [ -z "$faltam" ] || { echo "FALTA_SEGREDO:$faltam" >&2; exit 2; }
 
-      - name: App Pulso (só leitura, origin/main para o G5)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: TheLionGab/Pulso-Do-Campo
-          ref: main
-          path: app
-          token: ${{ secrets.APP_REPO_TOKEN }}
-          fetch-depth: 1
-          persist-credentials: false
-          sparse-checkout: |
-            scripts/pulso-news/publicar.mjs
-            scripts/pulso-news/frescor.mjs
-          sparse-checkout-cone-mode: false
-
-      - name: Conferir refs/remotes/origin/main do app
-        run: |
-          set -euo pipefail
-          git -C app rev-parse --verify -q refs/remotes/origin/main >/dev/null ||
-            git -C app fetch --no-tags --depth=1 origin main:refs/remotes/origin/main
-          for f in publicar.mjs frescor.mjs; do
-            git -C app cat-file -e "origin/main:scripts/pulso-news/$f"
-          done
-          echo "app origin/main em $(git -C app rev-parse --short origin/main)"
+      - name: Publicador do app (bucket privado, sha256 fixado; o G5 lê daqui)
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python3 -I videos/pulso-brasil/diario/obter_publicador.py "$GITHUB_WORKSPACE/app"
 
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
@@ -477,29 +457,10 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      - name: App Pulso (só leitura, publicar.mjs da origin/main)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: TheLionGab/Pulso-Do-Campo
-          ref: main
-          path: app
-          token: ${{ secrets.APP_REPO_TOKEN }}
-          fetch-depth: 1
-          persist-credentials: false
-          sparse-checkout: |
-            scripts/pulso-news/publicar.mjs
-            scripts/pulso-news/frescor.mjs
-          sparse-checkout-cone-mode: false
-
-      - name: Conferir refs/remotes/origin/main do app
-        run: |
-          set -euo pipefail
-          git -C app rev-parse --verify -q refs/remotes/origin/main >/dev/null ||
-            git -C app fetch --no-tags --depth=1 origin main:refs/remotes/origin/main
-          for f in publicar.mjs frescor.mjs; do
-            git -C app cat-file -e "origin/main:scripts/pulso-news/$f"
-          done
-          echo "app origin/main em $(git -C app rev-parse --short origin/main)"
+      - name: Publicador do app (bucket privado, sha256 fixado)
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python3 -I videos/pulso-brasil/diario/obter_publicador.py "$GITHUB_WORKSPACE/app"
 
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
@@ -598,6 +559,7 @@ jobs:
     permissions:
       contents: read
       issues: write
+      actions: read   # só para ler o nome do passo que falhou neste run
     steps:
       # Sem segredo de produção neste job (não tem environment): só o token do próprio run, para a issue.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -646,6 +608,13 @@ jobs:
           else
             estado="Nada foi publicado: o vídeo não passou da geração (job gerar: $GERAR)."
           fi
+          # Parou antes do primeiro log (segredo, publicador, instalação): sem isto o aviso saía com o bloco vazio.
+          # Com erro HTTP o `gh api` escreve o corpo da resposta na saída normal: só vale o texto de quem saiu com 0.
+          # shellcheck disable=SC2016  # $job é variável do jq
+          passo="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+            --jq '[.jobs[] | .name as $job | .steps[]? | select(.conclusion == "failure" or .conclusion == "cancelled") | "\($job): \(.name)"] | join("; ")')" || passo=""
+          if [ -n "$passo" ]; then estado="$estado Passo que parou: $passo."; fi
+          if [ -z "$log" ]; then log="(sem log guardado: abra o run acima)"; fi
           # shellcheck disable=SC2016  # as crases do bloco de código são literais
           corpo=$(printf 'O vídeo diário do Pulso Brasil (%s) NAO saiu como esperado.\n\n%s\n\nRun: %s\n\nÚltimas linhas do log:\n```\n%s\n```\n\nO artifact (se existir) tem o fim dos logs, sem chaves, por 14 dias.' "${DIA:-?}" "$estado" "$RUN_URL" "$log")
           n=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label pulso-brasil-diario --json number -q '.[0].number // empty')

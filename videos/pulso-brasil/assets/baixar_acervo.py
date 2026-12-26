@@ -67,14 +67,19 @@ def baixar_item(base, chave, acervo, item, tentativas=3):
     raise RuntimeError(f"{item['origem']}: {ultimo}")
 
 
-def main(argv):
-    acervo = Path(argv[0]).resolve()
+def conexao():
     chave = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
     if not chave:
         raise RuntimeError("falta SUPABASE_SERVICE_ROLE_KEY")
     base = os.environ.get("SUPABASE_URL", URL_PADRAO).strip().rstrip("/")
     if not base.startswith("https://"):
         raise RuntimeError("SUPABASE_URL tem de ser https")
+    return base, chave
+
+
+def main(argv):
+    acervo = Path(argv[0]).resolve()
+    base, chave = conexao()
     itens = json.loads(MANIFESTO.read_text())
     contagem = {"cache": 0, "baixado": 0}
     for item in itens.values():
