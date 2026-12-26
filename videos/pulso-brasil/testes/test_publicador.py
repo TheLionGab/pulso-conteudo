@@ -141,9 +141,12 @@ class Aviso(unittest.TestCase):
         self.assertIn("(sem log guardado: abra o run acima)", corpo)
 
     def test_sem_resposta_da_api_o_aviso_sai_do_mesmo_jeito(self):
-        corpo = self.avisar("exit 1")
-        self.assertIn("o vídeo não passou da geração (job gerar: failure).", corpo)
-        self.assertNotIn("Passo que parou", corpo)
+        # Com erro HTTP o `gh api` escreve o corpo da resposta na saída normal e sai com 1.
+        for api in ("exit 1", """echo '{"message":"Not Found","status":"404"}'; exit 1"""):
+            corpo = self.avisar(api)
+            self.assertIn("o vídeo não passou da geração (job gerar: failure).", corpo)
+            self.assertNotIn("Passo que parou", corpo)
+            self.assertNotIn("Not Found", corpo)
 
 
 if __name__ == "__main__":

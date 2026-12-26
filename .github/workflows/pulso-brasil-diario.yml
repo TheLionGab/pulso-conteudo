@@ -609,9 +609,10 @@ jobs:
             estado="Nada foi publicado: o vídeo não passou da geração (job gerar: $GERAR)."
           fi
           # Parou antes do primeiro log (segredo, publicador, instalação): sem isto o aviso saía com o bloco vazio.
+          # Com erro HTTP o `gh api` escreve o corpo da resposta na saída normal: só vale o texto de quem saiu com 0.
           # shellcheck disable=SC2016  # $job é variável do jq
           passo="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
-            --jq '[.jobs[] | .name as $job | .steps[]? | select(.conclusion == "failure" or .conclusion == "cancelled") | "\($job): \(.name)"] | join("; ")' || true)"
+            --jq '[.jobs[] | .name as $job | .steps[]? | select(.conclusion == "failure" or .conclusion == "cancelled") | "\($job): \(.name)"] | join("; ")')" || passo=""
           if [ -n "$passo" ]; then estado="$estado Passo que parou: $passo."; fi
           if [ -z "$log" ]; then log="(sem log guardado: abra o run acima)"; fi
           # shellcheck disable=SC2016  # as crases do bloco de código são literais
