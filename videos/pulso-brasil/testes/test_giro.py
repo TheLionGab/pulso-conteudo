@@ -197,6 +197,40 @@ class Escrever(unittest.TestCase):
         self.assertIn("REPROVADA", api.prompts[1])
         self.assertIn("número 99,9 não está", api.prompts[1])
 
+    def test_gancho_sem_valor_volta_com_motivo_que_o_modelo_entende(self):
+        # 28/12/2026: 8 de 9 tentativas caíram com "o 1º *{…}*", marcação interna que o pedido nunca mostra.
+        for gancho in ("Em 2027 a soja de Mato Grosso muda de dono.", "A soja de Mato Grosso já foi vendida quase toda, 99,5% dela."):
+            ruim = resposta(self.lista)
+            ruim["gancho_fala"] = gancho
+            api = Gemini(ruim, resposta(self.lista))
+            self.assertEqual(escrever(self.pasta, self.historico, api), "gemini")
+            self.assertIn("até a 5ª palavra, um número com %, R$", api.prompts[1])
+            self.assertIn(gancho, api.prompts[1])
+            self.assertNotIn("*{", api.prompts[1])
+
+    def test_pedido_diz_quais_noticias_podem_abrir(self):
+        ids = {i["tema"]: i["id"] for i in self.lista}
+        linha = giro.quem_abre(self.lista, {"boi"})
+        self.assertIn(f"{ids['soja']} (99,5%; 99,54%)", linha)
+        self.assertIn(f"{ids['credito']} (50%; R$ 27,6 bilhões)", linha)
+        self.assertNotIn("70 mil", linha)  # tema que abriu os últimos dias
+        sem_valor = [{"id": "x", "tema": "soja", "titulo": "Safra de 2027 tem 7 usinas novas", "resumo": "Começa em 12/01."}]
+        self.assertEqual(giro.quem_abre(sem_valor, set()), "")
+        api = Gemini(resposta(self.lista))
+        escrever(self.pasta, self.historico, api)
+        self.assertIn("Só estas podem ser a 1ª", api.prompts[0])
+
+    def test_falas_curtas_voltam_com_o_tamanho_de_cada_uma(self):
+        ruim = resposta(self.lista)
+        for n in ruim["noticias"]:
+            n["fala2"] = " ".join(n["fala2"].split()[:12]) + "."
+        erros = giro.problemas_de_forma(ruim, self.lista, [])
+        minimo, maximo = giro.orcamento([])
+        erro = next(e for e in erros if e.startswith("falas: somam"))
+        alvo = int(erro.split("com cerca de ")[1].split()[0])
+        ditas = giro.palavras_de(marcar(ruim["gancho_fala"]))
+        self.assertTrue(minimo <= ditas + 5 * alvo <= maximo, erro)
+
     def test_sem_gemini_a_reserva_por_regra_assume(self):
         self.assertEqual(escrever(self.pasta, self.historico, Gemini()), "regra")
         self.assertEqual(self.episodio()["formato"], "giro")
