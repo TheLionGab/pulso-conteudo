@@ -26,7 +26,7 @@ from urllib.request import Request, urlopen
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "diario"), str(ROOT / "gates"), str(ROOT)]
 from escrever_episodio import FECHO, FECHO_LEGENDA, FECHO_TELA, SELO, SEMANA, cotacao_ultima, ler, ler_historico, linha_isenta, marcado, reais_txt, tem_imea
-from episodio import _norm, _portal_falado
+from episodio import GANCHO_MAX, _norm, _portal_falado, validar_gancho
 from fala_numeros import marcar, numeros
 from g2_fala import COMPARATIVOS
 from g_repeticao import chaves, grupo
@@ -107,7 +107,7 @@ ESCOLHA
 - Nunca escolha notícia de morte de pessoa, de acidente com vítima ou de homenagem a alguém.
 - Temas diferentes: nunca duas notícias com o mesmo `tema`.
 - Portais diferentes: uma notícia de cada `portal`; repita um portal só se não houver outra boa.
-- A 1ª é a mais forte do dia, precisa ter número no texto e NÃO pode ser destes temas, que abriram os últimos dias: {bloqueados}.
+- A 1ª é a mais forte do dia, precisa ter número no texto e NÃO pode ser destes temas, que abriram os últimos dias: {bloqueados}.{abrem}
 - Não repita assunto destes títulos recentes: {recentes}
 
 VERDADE (um conferidor automático reprova)
@@ -129,7 +129,8 @@ FORMA
 - Na 1ª notícia o `gancho_fala` já é o fato: deixe a `fala1` dela vazia (""). A `fala2` dela diz o portal e traz o
   detalhe, sem repetir o número nem o fato do gancho; `titulo2` e `apoio2` também não repetem o número do gancho.
 - `gancho_fala`: uma frase que começa pelo número da 1ª notícia, com no máximo 7 palavras depois dele
-  ("99,54% da safra de soja já foi vendida."). Um número só. O número é lido por extenso e a fala inteira tem até 16 palavras:
+  ("99,54% da safra de soja já foi vendida."). O número é um valor: porcentagem, R$ ou US$, ou com mil, milhões ou bilhões;
+  ano, data e contagem pequena ("2027", "7 unidades") não abrem o vídeo. Um número só. O número é lido por extenso e a fala inteira tem até 16 palavras:
   havendo duas versões do número na notícia, use a mais curta (99,5% em vez de 99,54%), também em `numero`.
 - `gancho_titulo`: até 8 palavras, com verbo, sem nome de órgão e sem pergunta.
 - `numero`: o número grande da tela, até 9 caracteres ("99,54%", "R$ 3.694"), igual ao da notícia; a escala vai no rótulo
@@ -224,6 +225,23 @@ def temas_bloqueados(historico, dia):
     antes = sorted((p for p in historico if p["data"] < dia), key=lambda p: p["data"], reverse=True)[:2]
     nomes = {grupo(p) for p in antes if (hoje - dt.date.fromisoformat(p["data"])).days <= 2}
     return {"credito" if n == "gestao" else n for n in nomes if n}
+
+
+def numeros_de_abertura(item):
+    """Os números da notícia que o gancho aceita (os que a voz destaca: %, R$, US$, mil, milhões), como o portal escreveu."""
+    achados = []
+    for frase in re.split(r"(?<=[.!?…])\s+", f"{item['titulo']}. {item['resumo']}"):
+        try:
+            achados += re.findall(r"\*\{([^|}]*)\|", marcar(frase))
+        except ValueError:  # frase com número que a voz não lê
+            continue
+    return list(dict.fromkeys(achados))
+
+
+def quem_abre(lista, bloqueados):
+    """Linha do pedido com as notícias que podem abrir o vídeo; vazia quando nenhuma tem número que sirva."""
+    podem = [f"{i['id']} ({'; '.join(valores[:4])})" for i in lista if i["tema"] not in bloqueados and (valores := numeros_de_abertura(i))]
+    return f"\n  Só estas podem ser a 1ª, com um destes números no gancho: {', '.join(podem)}." if podem else ""
 
 
 def palavras_de(texto):
@@ -445,12 +463,20 @@ def problemas_de_forma(giro, lista, pares):
     if ditas > 16:
         erros.append(f"gancho_fala: lida em voz alta dá {ditas} palavras, o máximo é 16; corte {ditas - 16}: {giro['gancho_fala']!r}."
                      f" Com esse número cabem {max(len(giro['gancho_fala'].split()) - ditas + 16, 3)} palavras escritas, ou use outro número")
+    try:
+        validar_gancho([("abertura", marcar(giro["gancho_fala"]), 0)])
+    except ValueError:  # a mensagem do episodio.py fala da marcação interna, que o Gemini não vê
+        erros.append(f"gancho_fala: tem de trazer, até a {GANCHO_MAX + 1}ª palavra, um número com %, R$, US$, mil, milhões ou bilhões; ano, data e"
+                     f" contagem pequena não servem. Troque o número ou escolha outra notícia para ser a 1ª: {giro['gancho_fala']!r}")
     minimo, maximo = orcamento(pares)
     contas = {f"notícia {k} {c}": palavras_de(marcar(n[c])) for k, n in enumerate(giro["noticias"], 1) for c in ("fala1", "fala2")}
     contas = {"gancho_fala": ditas, **contas}
     if not minimo <= sum(contas.values()) <= maximo:
         sentido_do_corte = "corte" if sum(contas.values()) > maximo else "acrescente fatos das notícias, sem inventar"
+        # O total sozinho não bastava: em 28/12/2026 o modelo ficou em 156, 176 e 177 para um piso de 178.
+        alvo = ((minimo + maximo) // 2 - ditas) // max(2 * len(giro["noticias"]) - 1, 1)
         erros.append(f"falas: somam {sum(contas.values())} palavras ditas, têm de ficar entre {minimo} e {maximo}: {sentido_do_corte}. "
+                     f"Deixe cada fala1 e cada fala2 com cerca de {alvo} palavras ditas (a fala1 da notícia 1 fica vazia). Agora: "
                      + ", ".join(f"{c}={v}" for c, v in contas.items()))
     limite("gancho_titulo", giro["gancho_titulo"], palavras=8)
     limite("push_titulo", giro["push_titulo"], letras=45)
@@ -783,7 +809,7 @@ def pelo_gemini(pasta, dia, historico, historico_path, lista, bloqueados):
         if time.monotonic() > limite:
             raise SemGemini(f"passou de {PRAZO_S} s")
         giro = gemini(PROMPT.format(semana=SEMANA[data.weekday()], dia=data.strftime("%d/%m/%Y"),
-                                    bloqueados=", ".join(sorted(bloqueados)) or "nenhum", recentes="; ".join(recentes) or "nenhum",
+                                    bloqueados=", ".join(sorted(bloqueados)) or "nenhum", abrem=quem_abre(lista, bloqueados), recentes="; ".join(recentes) or "nenhum",
                                     quantas=quantas, min_palavras=minimo, max_palavras=maximo,
                                     por_fala=minimo // (2 * quantas - 1), noticias=textos, erros=erros), ESQUEMA, 0.6)
         try:
@@ -822,6 +848,7 @@ def pela_regra(pasta, dia, historico, historico_path, lista, bloqueados):
     for ordem, quantas, teto in tentativas:
         giro = giro_por_regra(ordem, bloqueados, quantas, teto)
         if not giro or len(giro["noticias"]) < 3:
+            print(f"giro por regra ({quantas} notícias, detalhe até {teto}): sem notícias que sirvam", file=sys.stderr)
             continue
         try:
             episodio, dossie, falhas = montar_que_caiba(pasta, dia, historico, historico_path, giro, lista)
